@@ -193,10 +193,10 @@ export async function handle(request: Request, action: Action) {
     if (action === "submit-vote") {
       const year = body.year;
       const score = body.score;
-      if (!isInt(year, 1927, 2026) || !isInt(score, 1, 10))
+      if (!isInt(year, 1927, 2026) || !isInt(score, 1, 5))
         return json(
           {
-            error: "Choose a year from 1927 to 2026 and a score from 1 to 10.",
+            error: "Choose a year from 1927 to 2026 and a score from 1 to 5.",
           },
           400,
         );

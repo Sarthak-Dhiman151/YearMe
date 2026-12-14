@@ -6,7 +6,7 @@ create table if not exists public.year_votes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   year smallint not null check (year between 1927 and 2026),
-  score smallint not null check (score between 1 and 10),
+  score smallint not null check (score between 1 and 5),
   created_at timestamptz not null default now(),
   unique (user_id, year)
 );
@@ -17,7 +17,7 @@ create table if not exists public.month_votes (
   user_id uuid not null references auth.users(id) on delete cascade,
   year smallint not null check (year between 1927 and 2026),
   month smallint not null check (month between 1 and 12),
-  score smallint not null check (score between 1 and 10),
+  score smallint not null check (score between 1 and 5),
   created_at timestamptz not null default now(),
   unique (user_id, year, month)
 );

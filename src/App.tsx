@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   AlertCircle,
@@ -54,6 +54,13 @@ const monthNames = [
   "Nov",
   "Dec",
 ];
+const ratingChoices = [
+  { score: 1, face: "😣", label: "Awful" },
+  { score: 2, face: "🙁", label: "Rough" },
+  { score: 3, face: "😐", label: "Okay" },
+  { score: 4, face: "🙂", label: "Good" },
+  { score: 5, face: "🤩", label: "Peak" },
+];
 type SeedEvent = {
   year: number;
   events: { month: number; title: string; source: string }[];
@@ -62,8 +69,18 @@ const eventData = (eventsSeed as { years: SeedEvent[] }).years;
 
 function scoreColor(score: number | null) {
   if (score === null || !Number.isFinite(score)) return "transparent";
-  const hue = Math.round((score - 1) * 13.3);
-  return `hsl(${hue} 61% 47%)`;
+  // Blue → warm gold → orange stays legible for common red/green color-vision deficiencies.
+  const stops = ["#477dda", "#65a7d4", "#b8a967", "#db8445", "#ef762f"].map(
+    (hex) => hex.match(/[a-f0-9]{2}/gi)!.map((part) => parseInt(part, 16)),
+  );
+  const position = Math.max(0, Math.min(4, score - 1));
+  const lower = Math.floor(position);
+  const upper = Math.min(4, lower + 1);
+  const t = position - lower;
+  const rgb = stops[lower].map((channel, index) =>
+    Math.round(channel + (stops[upper][index] - channel) * t),
+  );
+  return `rgb(${rgb.join(" ")})`;
 }
 function shortScore(value: number | null) {
   return value === null ? "—" : value.toFixed(1);
@@ -95,6 +112,9 @@ export default function App() {
   const [quickSending, setQuickSending] = useState(false);
   const [quickError, setQuickError] = useState("");
   const [quickDone, setQuickDone] = useState(false);
+  const [birthYearInput, setBirthYearInput] = useState("");
+  const [birthYearError, setBirthYearError] = useState("");
+  const quickAttempt = useRef(false);
   const location = useLocation();
 
   useEffect(() => {
@@ -153,6 +173,13 @@ export default function App() {
     () => new Map(overview.map((row) => [row.year, row])),
     [overview],
   );
+  const hasCommunityData = useMemo(
+    () =>
+      overview.some(
+        (row) => (row.vote_count ?? 0) > 0 || row.comment_count > 0,
+      ),
+    [overview],
+  );
   const ranked = useMemo(() => {
     const scored = overview.filter(
       (item) =>
@@ -177,9 +204,20 @@ export default function App() {
     return { best, worst, divisive, discussed };
   }, [overview]);
 
+  const hasVisibleRankings = Object.values(ranked).some(
+    (items) => items.length > 0,
+  );
   const onQuickToken = useCallback((value: string) => setQuickToken(value), []);
-  const submitQuick = async () => {
-    if (!quickScore || !quickToken || !supabase) return;
+  const submitQuick = useCallback(async () => {
+    if (
+      !quickScore ||
+      !quickToken ||
+      !supabase ||
+      !sessionReady ||
+      quickAttempt.current
+    )
+      return;
+    quickAttempt.current = true;
     setQuickSending(true);
     setQuickError("");
     try {
@@ -202,9 +240,29 @@ export default function App() {
       setQuickToken("");
       setQuickCaptcha((n) => n + 1);
     } finally {
+      quickAttempt.current = false;
       setQuickSending(false);
     }
-  };
+  }, [quickScore, quickToken, refresh, sessionReady]);
+
+  useEffect(() => {
+    if (
+      quickScore &&
+      quickToken &&
+      sessionReady &&
+      !quickDone &&
+      !quickSending
+    ) {
+      void submitQuick();
+    }
+  }, [
+    quickDone,
+    quickScore,
+    quickSending,
+    quickToken,
+    sessionReady,
+    submitQuick,
+  ]);
 
   return (
     <div className="app-shell dark-app">
@@ -264,76 +322,6 @@ export default function App() {
           </p>
         </section>
 
-        <section
-          className="dark-heatmap-card"
-          id="years"
-          aria-label="Year rating heatmap"
-        >
-          <div className="dark-map-header">
-            <div className="dark-map-title">
-              <span className="dark-map-icon">
-                <BarChart3 size={16} />
-              </span>
-              <div>
-                <b>100 years, one view</b>
-                <span>1927—2026 · Select any tile to explore that year</span>
-              </div>
-            </div>
-            <div className="dark-legend">
-              <span>Hard year</span>
-              <i />
-              <span>Good year</span>
-            </div>
-          </div>
-          <div className="dark-heatmap-grid">
-            {Array.from({ length: 10 }, (_, row) => (
-              <div className="dark-heatmap-row" key={row}>
-                <span className="dark-decade">
-                  {1927 + row * 10}
-                  <i>—</i>
-                  {String(1936 + row * 10).slice(-2)}
-                </span>
-                <div className="dark-year-cells">
-                  {years.slice(row * 10, row * 10 + 10).map((year) => {
-                    const rowData = byYear.get(year);
-                    const score = rowData?.voted ? rowData.avg_score : null;
-                    return (
-                      <button
-                        key={year}
-                        className={`dark-year-cell ${score !== null ? "has-score" : ""} ${year === 2026 ? "current-year" : ""}`}
-                        style={
-                          score !== null
-                            ? { backgroundColor: scoreColor(score) }
-                            : undefined
-                        }
-                        onClick={() => setSelectedYear(year)}
-                        title={`${year}${score !== null ? ` · ${shortScore(score)}/10` : ""}`}
-                        aria-label={`Open ${year}${score !== null ? `, average ${shortScore(score)}` : ", no average shown yet"}`}
-                      >
-                        <span>{String(year).slice(-2)}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="dark-map-footer">
-            <span>
-              <i className="unrated-dot" /> No verified average yet
-            </span>
-            <span>
-              {overviewLoading ? (
-                <>
-                  <LoaderCircle size={12} className="spin" /> Checking ratings…
-                </>
-              ) : (
-                "Averages appear after your vote · 5+ votes to score"
-              )}
-            </span>
-          </div>
-        </section>
-
         <section className="quick-rate-bar" aria-label="Quick rating for 2026">
           <div className="quick-rate-copy">
             <span>YOUR QUICK TAKE</span>
@@ -352,9 +340,9 @@ export default function App() {
               <div
                 className="quick-rate-scale"
                 role="group"
-                aria-label="Rate 2026 from 1 to 10"
+                aria-label="Rate 2026 from one to five"
               >
-                {Array.from({ length: 10 }, (_, i) => i + 1).map((score) => (
+                {ratingChoices.map(({ score, face, label }) => (
                   <button
                     key={score}
                     className={quickScore === score ? "selected" : ""}
@@ -363,8 +351,12 @@ export default function App() {
                       setQuickError("");
                     }}
                     aria-pressed={quickScore === score}
+                    title={`${score} of 5 — ${label}`}
                   >
-                    {score}
+                    <span className="face-emoji" aria-hidden="true">
+                      {face}
+                    </span>
+                    <span className="face-label">{label}</span>
                   </button>
                 ))}
               </div>
@@ -372,7 +364,7 @@ export default function App() {
                 <span>ROUGH</span>
                 <span>PEAK</span>
               </div>
-              {quickScore && (
+              {quickScore !== null && (
                 <div className="quick-submit-area dark-submit-popover">
                   {!isSupabaseConfigured && (
                     <div className="inline-notice">
@@ -383,18 +375,17 @@ export default function App() {
                   {isSupabaseConfigured && (
                     <>
                       <Turnstile key={quickCaptcha} onToken={onQuickToken} />
-                      <button
-                        className="button button-primary quick-submit"
-                        disabled={!quickToken || quickSending || !sessionReady}
-                        onClick={submitQuick}
-                      >
-                        {quickSending ? (
-                          <LoaderCircle className="spin" size={15} />
-                        ) : null}
-                        {quickSending ? "Sending…" : `Submit ${quickScore}/10`}{" "}
-                        <ArrowRight size={14} />
-                      </button>
+                      <p className="quick-submit-hint">
+                        Verify once and your {quickScore}/5 rating sends
+                        automatically.
+                      </p>
                     </>
+                  )}
+                  {quickSending && (
+                    <p className="quick-submit-hint">
+                      <LoaderCircle className="spin" size={13} /> Sending your
+                      rating…
+                    </p>
                   )}
                   {quickError && <p className="error-text">{quickError}</p>}
                 </div>
@@ -410,49 +401,215 @@ export default function App() {
         </section>
 
         <section
-          className="ranking-grid compact-rankings"
-          id="rankings"
-          aria-label="Community year rankings"
+          className="dark-heatmap-card"
+          id="years"
+          aria-label="Year rating heatmap"
         >
-          <RankingCard
-            title="Best years"
-            subtitle="TOP RATED"
-            icon={<ArrowUpRight size={15} />}
-            className="best"
-            rows={ranked.best}
-            empty={overviewLoading ? "Checking…" : "Waiting for enough votes"}
-            onOpen={setSelectedYear}
-          />
-          <RankingCard
-            title="Rough years"
-            subtitle="LOWEST SCORES"
-            icon={<ArrowDownRight size={15} />}
-            className="worst"
-            rows={ranked.worst}
-            empty={overviewLoading ? "Checking…" : "No scores yet"}
-            onOpen={setSelectedYear}
-          />
-          <RankingCard
-            title="Most divisive"
-            subtitle="LOVE / HATE"
-            icon={<Sparkles size={15} />}
-            className="divisive"
-            rows={ranked.divisive}
-            empty={overviewLoading ? "Checking…" : "Still finding the split"}
-            onOpen={setSelectedYear}
-          />
-          <RankingCard
-            title="Most discussed"
-            subtitle="COMMUNITY"
-            icon={<MessageCircle size={15} />}
-            className="discussed"
-            rows={ranked.discussed}
-            empty={overviewLoading ? "Checking…" : "No notes yet"}
-            onOpen={setSelectedYear}
-            discussion
-          />
+          <div className="dark-map-header">
+            <div className="dark-map-title">
+              <span className="dark-map-icon">
+                <BarChart3 size={16} />
+              </span>
+              <div>
+                <b>100 years, one view</b>
+                <span>1927—2026 · Select any tile to explore that year</span>
+              </div>
+            </div>
+            <form
+              className="birth-year-jump"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const year = Number(birthYearInput);
+                if (
+                  !Number.isInteger(year) ||
+                  year < FIRST_YEAR ||
+                  year > LAST_YEAR
+                ) {
+                  setBirthYearError("Use 1927–2026");
+                  return;
+                }
+                setBirthYearError("");
+                setSelectedYear(year);
+              }}
+            >
+              <label htmlFor="birth-year">Jump to your birth year</label>
+              <input
+                id="birth-year"
+                type="number"
+                min={FIRST_YEAR}
+                max={LAST_YEAR}
+                value={birthYearInput}
+                onChange={(event) => {
+                  setBirthYearInput(event.target.value);
+                  setBirthYearError("");
+                }}
+                placeholder="e.g. 1991"
+                aria-label="Jump to your birth year"
+              />
+              <button type="submit">
+                Jump <ArrowRight size={12} />
+              </button>
+              {birthYearError && (
+                <span className="birth-error">{birthYearError}</span>
+              )}
+            </form>
+            <div className="dark-legend">
+              <span>BLUE · LOWER</span>
+              <i />
+              <span>ORANGE · HIGHER</span>
+            </div>
+          </div>
+          <div className="dark-heatmap-grid">
+            {Array.from({ length: 10 }, (_, row) => (
+              <div className="dark-heatmap-row" key={row}>
+                <span className="dark-decade">
+                  {1927 + row * 10}
+                  <i>—</i>
+                  {String(1936 + row * 10).slice(-2)}
+                </span>
+                <div className="dark-year-cells">
+                  {years.slice(row * 10, row * 10 + 10).map((year) => {
+                    const rowData = byYear.get(year);
+                    const score = rowData?.voted ? rowData.avg_score : null;
+                    const ratedByMe = Boolean(rowData?.voted);
+                    const event = eventData.find((item) => item.year === year)
+                      ?.events[0];
+                    return (
+                      <button
+                        key={year}
+                        className={`dark-year-cell neutral-${year % 4} ${score !== null ? "has-score" : ""} ${ratedByMe ? "is-rated" : ""} ${year === LAST_YEAR ? "current-year" : ""}`}
+                        style={
+                          score !== null
+                            ? { backgroundColor: scoreColor(score) }
+                            : undefined
+                        }
+                        onClick={() => setSelectedYear(year)}
+                        aria-label={`Open ${year}${ratedByMe ? ", you rated this year" : ""}${score !== null ? `, average ${shortScore(score)} out of 5` : ", no average shown yet"}`}
+                      >
+                        <span className="cell-year">{year}</span>
+                        {score !== null && (
+                          <span className="cell-average">
+                            {shortScore(score)}
+                          </span>
+                        )}
+                        {ratedByMe && (
+                          <span
+                            className="year-rated-mark"
+                            aria-label="You rated this year"
+                          >
+                            ✓
+                          </span>
+                        )}
+                        <span className="tile-tooltip" role="tooltip">
+                          <b>{year}</b>
+                          <span>
+                            {event
+                              ? event.title
+                              : "No verified event added yet."}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="dark-map-footer">
+            <span>
+              <i className="unrated-dot" /> Neutral tile = no published average
+            </span>
+            <span>
+              {overviewLoading ? (
+                <>
+                  <LoaderCircle size={12} className="spin" /> Checking ratings…
+                </>
+              ) : (
+                "1–5 scale · average after your vote · minimum 5 votes"
+              )}
+            </span>
+          </div>
         </section>
 
+        {!hasVisibleRankings ? (
+          <section
+            className="first-rate-strip"
+            id="rankings"
+            aria-label="Be the first to rate a year"
+          >
+            {overviewLoading ? (
+              <>
+                <LoaderCircle size={14} className="spin" /> Checking the
+                community…
+              </>
+            ) : (
+              <>
+                <span className="first-rate-spark">✳</span>
+                <b>
+                  {hasCommunityData
+                    ? "Rate a year to unlock rankings"
+                    : "Be the first to rate"}
+                </b>
+                <button onClick={() => setSelectedYear(1947)}>
+                  1947 <ArrowRight size={12} />
+                </button>
+                <span className="first-rate-separator">,</span>
+                <button onClick={() => setSelectedYear(1991)}>
+                  1991 <ArrowRight size={12} />
+                </button>
+                <span className="first-rate-separator">or</span>
+                <button onClick={() => setSelectedYear(2020)}>
+                  2020 <ArrowRight size={12} />
+                </button>
+                <span className="first-rate-note">pick one to start</span>
+              </>
+            )}
+          </section>
+        ) : (
+          <section
+            className="ranking-grid compact-rankings"
+            id="rankings"
+            aria-label="Community year rankings"
+          >
+            <RankingCard
+              title="Best years"
+              subtitle="TOP RATED"
+              icon={<ArrowUpRight size={15} />}
+              className="best"
+              rows={ranked.best}
+              empty={overviewLoading ? "Checking…" : "Waiting for enough votes"}
+              onOpen={setSelectedYear}
+            />
+            <RankingCard
+              title="Rough years"
+              subtitle="LOWEST SCORES"
+              icon={<ArrowDownRight size={15} />}
+              className="worst"
+              rows={ranked.worst}
+              empty={overviewLoading ? "Checking…" : "No scores yet"}
+              onOpen={setSelectedYear}
+            />
+            <RankingCard
+              title="Most divisive"
+              subtitle="LOVE / HATE"
+              icon={<Sparkles size={15} />}
+              className="divisive"
+              rows={ranked.divisive}
+              empty={overviewLoading ? "Checking…" : "Still finding the split"}
+              onOpen={setSelectedYear}
+            />
+            <RankingCard
+              title="Most discussed"
+              subtitle="COMMUNITY"
+              icon={<MessageCircle size={15} />}
+              className="discussed"
+              rows={ranked.discussed}
+              empty={overviewLoading ? "Checking…" : "No notes yet"}
+              onOpen={setSelectedYear}
+              discussion
+            />
+          </section>
+        )}
         <footer className="dashboard-footer" id="about">
           <span>
             <Shield size={13} /> Anonymous by design
@@ -517,7 +674,7 @@ function RankingCard({
                       {row.comment_count}
                     </>
                   ) : (
-                    `${shortScore(row.avg_score)}${row.avg_score !== null ? "/10" : ""}`
+                    `${shortScore(row.avg_score)}${row.avg_score !== null ? "/5" : ""}`
                   )}
                 </span>
                 <ChevronRight size={15} className="rank-chevron" />
@@ -731,7 +888,7 @@ function YearPanel({
             <strong>
               {avg !== null && avg !== undefined ? shortScore(avg) : "—"}
             </strong>
-            <span>/ 10</span>
+            <span>/ 5</span>
             <div className="vote-count">
               {!voted
                 ? `${count ?? 0} community votes · vote to reveal average`
@@ -744,7 +901,7 @@ function YearPanel({
             <span
               style={{
                 width:
-                  avg !== null && avg !== undefined ? `${avg * 10}%` : "0%",
+                  avg !== null && avg !== undefined ? `${avg * 20}%` : "0%",
                 background:
                   avg !== null && avg !== undefined
                     ? scoreColor(avg)
@@ -766,26 +923,29 @@ function YearPanel({
           </div>
           {snapshot?.my_vote ? (
             <div className="already-voted">
-              <Check size={17} /> You rated {year} a{" "}
-              <b>{snapshot.my_vote}/10</b>. One voice, one vote.
+              <Check size={17} /> You rated {year} a <b>{snapshot.my_vote}/5</b>
+              . One voice, one vote.
             </div>
           ) : (
             <>
               <div className="panel-rating-scale">
-                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                {ratingChoices.map(({ score: n, face, label }) => (
                   <button
                     key={n}
                     className={score === n ? "is-selected" : ""}
                     onClick={() => setScore(n)}
+                    aria-label={`${n} of 5 — ${label}`}
                     aria-pressed={score === n}
+                    title={`${n}/5 · ${label}`}
                   >
-                    {n}
+                    <span aria-hidden="true">{face}</span>
+                    <small>{n}</small>
                   </button>
                 ))}
               </div>
               <div className="panel-rating-ends">
-                <span>Not great</span>
-                <span>Excellent</span>
+                <span>Rough</span>
+                <span>Peak</span>
               </div>
               {isSupabaseConfigured && (
                 <>
@@ -854,7 +1014,7 @@ function YearPanel({
                 </b>
                 {selectedMonth?.my_vote ? (
                   <span className="muted">
-                    Already rated {selectedMonth.my_vote}/10
+                    Already rated {selectedMonth.my_vote}/5
                   </span>
                 ) : (
                   <span className="muted">How was this month?</span>
@@ -863,13 +1023,16 @@ function YearPanel({
               {!selectedMonth?.my_vote && (
                 <>
                   <div className="mini-scale">
-                    {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                    {ratingChoices.map(({ score: n, face, label }) => (
                       <button
                         key={n}
                         className={monthScore === n ? "is-selected" : ""}
                         onClick={() => setMonthScore(n)}
+                        aria-label={`${n} of 5 — ${label}`}
+                        title={`${n}/5 · ${label}`}
                       >
-                        {n}
+                        <span aria-hidden="true">{face}</span>
+                        <small>{n}</small>
                       </button>
                     ))}
                   </div>

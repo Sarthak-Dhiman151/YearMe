@@ -25,7 +25,7 @@ Open the local URL Vite prints. Without Supabase configured, the site still runs
 
 1. Create a Supabase project at [supabase.com](https://supabase.com/) and save its project URL and public/publishable key.
 2. In **Authentication → Sign In / Providers**, enable **Anonymous Sign-Ins**. Email and phone sign-in are not needed.
-3. Open **SQL Editor** and run the complete file [`supabase/migrations/20261214000000_yearme_schema.sql`](supabase/migrations/20261214000000_yearme_schema.sql). It creates the tables, uniqueness constraints, private read RPCs, and service-role-only write procedures. You can also apply it with Supabase CLI migrations after linking the project.
+3. Open **SQL Editor** and run the SQL files in `supabase/migrations/` in timestamp order: [`20261214000000_yearme_schema.sql`](supabase/migrations/20261214000000_yearme_schema.sql), then [`20261214010000_five_point_rating_scale.sql`](supabase/migrations/20261214010000_five_point_rating_scale.sql). The first creates the tables, constraints, private read RPCs, and service-role-only write procedures. The second upgrades earlier 1–10 installations to the shared 1–5 scale; fresh 1–5 installs are left unchanged. You can also apply them with Supabase CLI migrations after linking the project.
 4. Create a Cloudflare Turnstile widget for your local and deployed site hostnames. Put only its **site key** in `VITE_TURNSTILE_SITE_KEY`; the secret key is server-only.
 5. Install the Supabase CLI, then link your project from the repository root:
 
@@ -44,6 +44,7 @@ Open the local URL Vite prints. Without Supabase configured, the site still runs
    ```
 
    Add your actual GitHub Pages hostname and any custom domain to the comma-separated hostnames. The Edge Functions use Supabase's injected `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` server environment variables. If your project/runtime does not inject the service-role variable, add it via `supabase secrets set SUPABASE_SERVICE_ROLE_KEY='…'`. **Never** prefix a service-role key with `VITE_`, place it in `.env.local`, or expose it to GitHub Pages.
+
 7. Deploy the three functions:
 
    ```bash
@@ -73,7 +74,11 @@ Edit [`src/data/events.seed.json`](src/data/events.seed.json). It is intentional
 {
   "year": 1969,
   "events": [
-    { "month": 7, "title": "A sourced event title", "source": "https://reliable-source.example/article" }
+    {
+      "month": 7,
+      "title": "A sourced event title",
+      "source": "https://reliable-source.example/article"
+    }
   ]
 }
 ```
@@ -82,7 +87,7 @@ No event entries are bundled by default, to avoid presenting unverified historic
 
 ## Database and privacy notes
 
-- `year_votes` is unique on `(user_id, year)`; `month_votes` on `(user_id, year, month)`; `year_comments` on `(user_id, year)`. Check constraints enforce the 1927–2026 range, scores 1–10, valid months, and the 280-character comment limit.
+- `year_votes` is unique on `(user_id, year)`; `month_votes` on `(user_id, year, month)`; `year_comments` on `(user_id, year)`. Check constraints enforce the 1927–2026 range, scores 1–5, valid months, and the 280-character comment limit.
 - Row Level Security is enabled for every table. There are no direct client table policies or client write grants. The browser reads only through authenticated, security-definer aggregate RPCs. The service-role write procedures can be executed only by Edge Functions.
 - A year average and divisiveness are gated on the current visitor having rated that year; the average/divisiveness display additionally requires five votes. Aggregate vote counts can be shown before a visitor votes. The overview returns no score for years the visitor has not rated.
 - Anonymous auth is not durable identity across cleared browser storage/devices. It enforces one vote/comment per anonymous user ID, not per human being.
