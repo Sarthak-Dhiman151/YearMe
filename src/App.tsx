@@ -33,9 +33,14 @@ import {
 } from "./lib/supabase";
 import eventsSeed from "./data/events.seed.json";
 
-const FIRST_YEAR = 1927;
 const LAST_YEAR = 2026;
-const decades = Array.from({ length: 11 }, (_, index) => 1920 + index * 10);
+const YEAR_WINDOWS = [
+  { start: 1700, end: 1799 },
+  { start: 1800, end: 1899 },
+  { start: 1900, end: 1999 },
+  { start: 1927, end: 2026 },
+] as const;
+const decades = Array.from({ length: 33 }, (_, index) => 1700 + index * 10);
 const lastDigits = Array.from({ length: 10 }, (_, digit) => digit);
 const monthNames = [
   "Jan",
@@ -150,6 +155,7 @@ export default function App() {
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [windowStart, setWindowStart] = useState(1927);
   const [sessionReady, setSessionReady] = useState(false);
   const [quickScore, setQuickScore] = useState<number | null>(null);
   const [quickToken, setQuickToken] = useState("");
@@ -215,6 +221,13 @@ export default function App() {
   const byYear = useMemo(
     () => new Map(overview.map((row) => [row.year, row])),
     [overview],
+  );
+  const selectedWindow =
+    YEAR_WINDOWS.find((window) => window.start === windowStart) ??
+    YEAR_WINDOWS.at(-1)!;
+  const visibleDecades = Array.from(
+    { length: 10 },
+    (_, index) => Math.floor(selectedWindow.start / 10) * 10 + index * 10,
   );
   const decadeAverages = useMemo(
     () =>
@@ -448,6 +461,22 @@ export default function App() {
           id="years"
           aria-label="Year ratings by decade and final digit"
         >
+          <div
+            className="year-window-bar"
+            aria-label="Choose a 100-year window"
+          >
+            {YEAR_WINDOWS.map((window) => (
+              <button
+                key={window.start}
+                type="button"
+                className={windowStart === window.start ? "is-selected" : ""}
+                aria-pressed={windowStart === window.start}
+                onClick={() => setWindowStart(window.start)}
+              >
+                {window.start}–{window.end}
+              </button>
+            ))}
+          </div>
           <div className="rating-legend" aria-label="Year rating colors">
             {ratingBands.map((band) => (
               <span className="rating-legend-item" key={band.key}>
@@ -465,9 +494,9 @@ export default function App() {
             {lastDigits.map((digit) => (
               <div className="episode-grid-row" role="row" key={digit}>
                 <span className="episode-axis-spacer" aria-hidden="true" />
-                {decades.map((decade) => {
+                {visibleDecades.map((decade) => {
                   const year = decade + digit;
-                  if (year < FIRST_YEAR || year > LAST_YEAR)
+                  if (year < selectedWindow.start || year > selectedWindow.end)
                     return (
                       <span
                         className="episode-blank"
@@ -489,7 +518,7 @@ export default function App() {
                       type="button"
                       role="gridcell"
                       key={decade}
-                      className={`episode-tile ${average === null ? "too-few" : `rating-${band?.key}`} ${ratedByMe ? "is-rated" : ""} ${year === LAST_YEAR ? "is-current" : ""} ${decade === 1920 ? "at-first-decade" : ""} ${decade === 2020 ? "at-last-decade" : ""}`}
+                      className={`episode-tile ${average === null ? "too-few" : `rating-${band?.key}`} ${ratedByMe ? "is-rated" : ""} ${year === LAST_YEAR ? "is-current" : ""} ${decade === visibleDecades[0] ? "at-first-decade" : ""} ${decade === visibleDecades.at(-1) ? "at-last-decade" : ""}`}
                       style={
                         average === null
                           ? undefined
@@ -527,7 +556,7 @@ export default function App() {
               <span className="episode-average-label" role="rowheader">
                 AVG
               </span>
-              {decades.map((decade) => {
+              {visibleDecades.map((decade) => {
                 const decadeAverage =
                   decadeAverages.get(decade)?.average ?? null;
                 return (

@@ -193,10 +193,10 @@ export async function handle(request: Request, action: Action) {
     if (action === "submit-vote") {
       const year = body.year;
       const score = body.score;
-      if (!isInt(year, 1927, 2026) || !isInt(score, 1, 5))
+      if (!isInt(year, 1700, 2026) || !isInt(score, 1, 5))
         return json(
           {
-            error: "Choose a year from 1927 to 2026 and a score from 1 to 5.",
+            error: "Choose a year from 1700 to 2026 and a score from 1 to 5.",
           },
           400,
         );
@@ -219,7 +219,7 @@ export async function handle(request: Request, action: Action) {
     } else if (action === "submit-comment") {
       const year = body.year;
       const text = cleanText(body.body, 280);
-      if (!isInt(year, 1927, 2026) || text.length < 1)
+      if (!isInt(year, 1700, 2026) || text.length < 1)
         return json(
           { error: "Comments must contain 1 to 280 characters." },
           400,

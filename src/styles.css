@@ -1,9 +1,9 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap");
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 :root {
-  font-family: "DM Sans", sans-serif;
+  font-family: "Manrope", sans-serif;
   color: #26332c;
   background: #f7f6f2;
   font-synthesis: none;
@@ -1196,7 +1196,7 @@ textarea:focus-visible {
   padding: 10px;
   background: #fffefa;
   font:
-    10px/1.5 "DM Sans",
+    10px/1.5 "Manrope",
     sans-serif;
   color: #38443b;
 }
@@ -1700,7 +1700,7 @@ body:has(.dark-app) {
     ),
     radial-gradient(ellipse at 13% 78%, rgba(97, 25, 63, 0.2), transparent 35%),
     #111214;
-  font-family: "DM Sans", sans-serif;
+  font-family: "Manrope", sans-serif;
 }
 .dark-app::before {
   position: absolute;
@@ -1841,7 +1841,7 @@ body:has(.dark-app) {
   margin: 8px 0 5px;
   color: #f0eee8;
   font:
-    600 clamp(28px, 4.3vw, 43px)/1.08 "DM Sans",
+    600 clamp(28px, 4.3vw, 43px)/1.08 "Manrope",
     sans-serif;
   letter-spacing: -1.7px;
 }
@@ -2173,7 +2173,7 @@ body:has(.dark-app) {
   margin: 4px 0 2px;
   color: #e7e4dd;
   font:
-    500 11px/1.1 "DM Sans",
+    500 11px/1.1 "Manrope",
     sans-serif;
 }
 .compact-rankings .ranking-list {
@@ -2831,7 +2831,7 @@ body:has(.dark-app) {
 .tile-tooltip span {
   color: #c4c0b8;
   font:
-    9px/1.35 "DM Sans",
+    9px/1.35 "Manrope",
     sans-serif;
 }
 .dark-year-cell:hover .tile-tooltip,
@@ -3331,7 +3331,7 @@ body:has(.dark-app) {
 .tile-tooltip span {
   color: #c4c0b8;
   font:
-    9px/1.35 "DM Sans",
+    9px/1.35 "Manrope",
     sans-serif;
 }
 .episode-tile:focus-visible .tile-tooltip {
@@ -3664,5 +3664,106 @@ body:has(.dark-app) {
 @media (max-height: 620px) {
   .episode-chart {
     grid-template-rows: repeat(10, minmax(17px, 1fr)) 18px;
+  }
+}
+
+/* Clearer type scale and readable 100-year window controls. */
+.dark-app {
+  font-family: "Manrope", sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.dark-app button,
+.dark-app input,
+.dark-app textarea {
+  font-family: inherit;
+}
+.dashboard-intro h1 {
+  font:
+    600 clamp(34px, 4.5vw, 48px)/1.04 "Fraunces",
+    serif;
+  letter-spacing: -1.2px;
+}
+.dashboard-intro p {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.quick-rate-copy span,
+.intro-kicker,
+.ranking-subtitle,
+.panel-context {
+  letter-spacing: 0.09em;
+}
+.quick-rate-copy b {
+  font-size: 13px;
+}
+.year-window-bar {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 0 2px;
+}
+.year-window-bar button {
+  min-width: 0;
+  border: 1px solid #444348;
+  border-radius: 6px;
+  background: #252528;
+  color: #c5c1b8;
+  padding: 6px 8px;
+  font: 600 10px/1.25 var(--mono);
+  transition:
+    color 0.16s ease,
+    background 0.16s ease,
+    border-color 0.16s ease;
+  cursor: pointer;
+}
+.year-window-bar button:hover {
+  border-color: #c59c54;
+  color: #f4e4c2;
+}
+.year-window-bar button.is-selected {
+  border-color: #d2a95e;
+  background: #493a25;
+  color: #ffe2a7;
+}
+.rating-legend-item b {
+  font-size: 9px;
+}
+.rating-legend-item small {
+  font-size: 8px;
+}
+.episode-year {
+  font-size: 8px;
+}
+.episode-score,
+.episode-tile.too-few .episode-score {
+  font-size: 12px;
+}
+.dark-map-footer {
+  font-size: 9px;
+  line-height: 1.4;
+}
+@media (max-width: 540px) {
+  .year-window-bar {
+    gap: 4px;
+  }
+  .year-window-bar button {
+    padding: 6px 3px;
+    font-size: 7px;
+  }
+  .rating-legend-item b {
+    font-size: 7px;
+  }
+  .rating-legend-item small {
+    font-size: 6px;
+  }
+  .episode-year {
+    font-size: 6px;
+  }
+  .episode-score,
+  .episode-tile.too-few .episode-score {
+    font-size: 8px;
   }
 }

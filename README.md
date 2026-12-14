@@ -1,6 +1,6 @@
 # YearMe
 
-A responsive, anonymous community scorecard for the years 1927–2026. Built with Vite, React, TypeScript, Tailwind CSS, Supabase Auth/Database/Edge Functions, Cloudflare Turnstile, and GitHub Pages.
+A responsive, anonymous community scorecard for the years 1700–2026, with 100-year windows. Built with Vite, React, TypeScript, Tailwind CSS, Supabase Auth/Database/Edge Functions, Cloudflare Turnstile, and GitHub Pages.
 
 YearMe starts with **no seeded votes, comments, scores, or historical events**. The empty historical event file is yours to populate after verification. Per-year scores are visible to everyone once they have at least five real votes; decade averages use only the real votes in that decade.
 
@@ -25,7 +25,7 @@ Open the local URL Vite prints. Without Supabase configured, the site still runs
 
 1. Create a Supabase project at [supabase.com](https://supabase.com/) and save its project URL and public/publishable key.
 2. In **Authentication → Sign In / Providers**, enable **Anonymous Sign-Ins**. Email and phone sign-in are not needed.
-3. Open **SQL Editor** and run the SQL files in `supabase/migrations/` in timestamp order: [`20261214000000_yearme_schema.sql`](supabase/migrations/20261214000000_yearme_schema.sql), then [`20261214010000_five_point_rating_scale.sql`](supabase/migrations/20261214010000_five_point_rating_scale.sql) and [`20261214020000_public_decade_averages.sql`](supabase/migrations/20261214020000_public_decade_averages.sql). The first creates the tables, constraints, aggregate read RPCs, and service-role-only write procedures. The second upgrades earlier 1–10 installations to the shared 1–5 scale; fresh 1–5 installs are left unchanged. The third makes five-vote year averages public and enables real-vote decade averages. You can also apply them with Supabase CLI migrations after linking the project.
+3. Open **SQL Editor** and run the SQL files in `supabase/migrations/` in timestamp order: [`20261214000000_yearme_schema.sql`](supabase/migrations/20261214000000_yearme_schema.sql), [`20261214010000_five_point_rating_scale.sql`](supabase/migrations/20261214010000_five_point_rating_scale.sql), [`20261214020000_public_decade_averages.sql`](supabase/migrations/20261214020000_public_decade_averages.sql), and [`20261214030000_expand_year_history.sql`](supabase/migrations/20261214030000_expand_year_history.sql). They create the schema, upgrade earlier 1–10 installations to the shared 1–5 scale, make five-vote averages public, and expand supported years back to 1700. You can also apply them with Supabase CLI migrations after linking the project.
 4. Create a Cloudflare Turnstile widget for your local and deployed site hostnames. Put only its **site key** in `VITE_TURNSTILE_SITE_KEY`; the secret key is server-only.
 5. Install the Supabase CLI, then link your project from the repository root:
 
@@ -87,7 +87,7 @@ No event entries are bundled by default, to avoid presenting unverified historic
 
 ## Database and privacy notes
 
-- `year_votes` is unique on `(user_id, year)`; `month_votes` on `(user_id, year, month)`; `year_comments` on `(user_id, year)`. Check constraints enforce the 1927–2026 range, scores 1–5, valid months, and the 280-character comment limit.
+- `year_votes` is unique on `(user_id, year)`; `month_votes` on `(user_id, year, month)`; `year_comments` on `(user_id, year)`. Check constraints enforce the 1700–2026 range, scores 1–5, valid months, and the 280-character comment limit. The dashboard displays one 100-year window at a time, with selectable historical ranges from 1700 onward.
 - Row Level Security is enabled for every table. There are no direct client table policies or client write grants. The browser reads only through authenticated, security-definer aggregate RPCs. The service-role write procedures can be executed only by Edge Functions.
 - Per-year average and divisiveness are visible to all anonymous visitors only after five votes; sparse year cells remain marked `?`. Decade averages use the sum and count of all real votes within each decade. Raw vote rows remain unavailable to clients, and the `voted` marker is personalized for the current anonymous session.
 - Anonymous auth is not durable identity across cleared browser storage/devices. It enforces one vote/comment per anonymous user ID, not per human being.

@@ -5,7 +5,7 @@ begin;
 create table if not exists public.year_votes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  year smallint not null check (year between 1927 and 2026),
+  year smallint not null check (year between 1700 and 2026),
   score smallint not null check (score between 1 and 5),
   created_at timestamptz not null default now(),
   unique (user_id, year)
@@ -15,7 +15,7 @@ create index if not exists year_votes_year_idx on public.year_votes (year);
 create table if not exists public.month_votes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  year smallint not null check (year between 1927 and 2026),
+  year smallint not null check (year between 1700 and 2026),
   month smallint not null check (month between 1 and 12),
   score smallint not null check (score between 1 and 5),
   created_at timestamptz not null default now(),
@@ -26,7 +26,7 @@ create index if not exists month_votes_year_month_idx on public.month_votes (yea
 create table if not exists public.year_comments (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  year smallint not null check (year between 1927 and 2026),
+  year smallint not null check (year between 1700 and 2026),
   body text not null check (char_length(body) between 1 and 280),
   created_at timestamptz not null default now(),
   unique (user_id, year)
@@ -147,7 +147,7 @@ language sql stable security definer set search_path = '' as $$
     coalesce(comments.n, 0),
     case when mine.voted and stats.n >= 5 then round(stats.spread::numeric, 2) else null end,
     mine.voted
-  from generate_series(1927, 2026) as y(year)
+  from generate_series(1700, 2026) as y(year)
   left join lateral (
     select true as voted from public.year_votes v where v.year = y.year and v.user_id = auth.uid() limit 1
   ) mine on true
@@ -168,7 +168,7 @@ declare
   result jsonb;
 begin
   if auth.uid() is null then raise exception 'Anonymous authentication required'; end if;
-  if p_year not between 1927 and 2026 then raise exception 'Year out of range'; end if;
+  if p_year not between 1700 and 2026 then raise exception 'Year out of range'; end if;
   select exists(select 1 from public.year_votes v where v.year = p_year and v.user_id = auth.uid()) into has_vote;
 
   select jsonb_build_object(
