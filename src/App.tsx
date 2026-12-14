@@ -506,12 +506,11 @@ export default function App() {
                         {average === null ? "?" : average.toFixed(1)}
                       </span>
                       {ratedByMe && (
-                        <span
+                        <Check
                           className="episode-rated-mark"
+                          size={8}
                           aria-label="You rated this year"
-                        >
-                          ✓
-                        </span>
+                        />
                       )}
                       <span className="tile-tooltip" role="tooltip">
                         <b>{year}</b>
