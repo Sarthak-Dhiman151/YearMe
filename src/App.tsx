@@ -37,7 +37,7 @@ const YEAR_WINDOWS = [
   { start: 1700, end: 1799 },
   { start: 1800, end: 1899 },
   { start: 1900, end: 1999 },
-  { start: 1927, end: 2026 },
+  { start: 2000, end: 2026 },
 ] as const;
 const decades = Array.from({ length: 33 }, (_, index) => 1700 + index * 10);
 const lastDigits = Array.from({ length: 10 }, (_, digit) => digit);
@@ -154,7 +154,7 @@ export default function App() {
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
-  const [windowStart, setWindowStart] = useState(1927);
+  const [windowStart, setWindowStart] = useState(2000);
   const [focusedGridYear, setFocusedGridYear] = useState(2026);
   const gridTileRefs = useRef(new Map<number, HTMLButtonElement>());
   const [sessionReady, setSessionReady] = useState(false);
@@ -226,9 +226,12 @@ export default function App() {
   const selectedWindow =
     YEAR_WINDOWS.find((window) => window.start === windowStart) ??
     YEAR_WINDOWS.at(-1)!;
+  const firstVisibleDecade = Math.floor(selectedWindow.start / 10) * 10;
+  // Keep every range on the same ten-decade chart; the latest range leaves
+  // future years blank rather than compressing the years that have occurred.
   const visibleDecades = Array.from(
     { length: 10 },
-    (_, index) => Math.floor(selectedWindow.start / 10) * 10 + index * 10,
+    (_, index) => firstVisibleDecade + index * 10,
   );
   const initialFocusYear =
     focusedGridYear >= selectedWindow.start &&
@@ -511,7 +514,7 @@ export default function App() {
           <div
             className="year-window-bar"
             role="group"
-            aria-label="Choose a 100-year window"
+            aria-label="Choose a year range"
           >
             {YEAR_WINDOWS.map((window) => (
               <button
@@ -536,6 +539,9 @@ export default function App() {
           </div>
           <div
             className="episode-chart"
+            style={
+              { "--decade-count": visibleDecades.length } as React.CSSProperties
+            }
             role="grid"
             aria-label={`Year ratings ${selectedWindow.start} to ${selectedWindow.end}, arranged by decade and final digit`}
           >
@@ -614,6 +620,16 @@ export default function App() {
                 AVG
               </span>
               {visibleDecades.map((decade) => {
+                if (decade > selectedWindow.end) {
+                  return (
+                    <span
+                      key={decade}
+                      className="episode-blank"
+                      role="gridcell"
+                      aria-hidden="true"
+                    />
+                  );
+                }
                 const decadeAverage =
                   decadeAverages.get(decade)?.average ?? null;
                 return (
