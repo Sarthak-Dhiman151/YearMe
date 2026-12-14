@@ -356,7 +356,7 @@ export default function App() {
                     <span className="face-emoji" aria-hidden="true">
                       {face}
                     </span>
-                    <span className="face-label">{label}</span>
+                    <span className="face-label">{score} · {label}</span>
                   </button>
                 ))}
               </div>
