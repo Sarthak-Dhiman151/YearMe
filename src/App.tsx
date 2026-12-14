@@ -207,359 +207,264 @@ export default function App() {
   };
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <a href="#/home" className="brand" aria-label="Year Me home">
-          <span className="brand-mark">Y</span>
+    <div className="app-shell dark-app">
+      <header className="topbar dark-topbar">
+        <a href="#/home" className="brand dark-brand" aria-label="YearMe home">
+          <span className="brand-mark">
+            <CalendarDays size={16} />
+          </span>
           <span>
-            year<span className="brand-light">me</span>
+            Year<span className="brand-light">Me</span>
           </span>
         </a>
-        <nav className="nav-links">
-          <a href="#/years">The years</a>
-          <a href="#/rankings">Community picks</a>
+        <nav className="nav-links dark-nav">
+          <a href="#/years">Explore years</a>
+          <a href="#/rankings">Leaderboard</a>
+          <a href="#/community">Community</a>
+          <a href="#/about">About</a>
         </nav>
-        <a className="nav-cta" href="#/years">
-          Explore the century <ArrowRight size={15} />
-        </a>
+        <div className="header-actions">
+          <button className="header-rate" onClick={() => setSelectedYear(2026)}>
+            Rate a year <ArrowRight size={14} />
+          </button>
+          <span className="anonymous-chip">
+            <Shield size={13} /> Anonymous
+          </span>
+        </div>
       </header>
 
-      <main id="home">
-        <section className="hero wrap">
-          <div className="hero-copy">
-            <div className="eyebrow">
-              <span className="live-dot" /> THE LAST 100 YEARS, ACCORDING TO US
-            </div>
-            <h1>
-              Was it a<br />
-              <em>good year?</em>
-            </h1>
-            <p className="hero-intro">
-              A century is a lot to take in. Let’s rate it one year at a time —
-              the bright bits, the hard bits, and everything in between.
-            </p>
-            <div className="hero-foot">
-              <span className="tiny-avatars">
-                <i>Y</i>
-                <i>M</i>
-                <i>?</i>
-              </span>
-              <span>A small question with a hundred-year answer.</span>
-            </div>
-          </div>
-          <div className="quick-card">
-            <div className="quick-card-head">
-              <div>
-                <span className="card-kicker">YOUR QUICK TAKE</span>
-                <h2>2026</h2>
-              </div>
-              <span className="year-badge">
-                THIS YEAR <span className="live-dot" />
-              </span>
-            </div>
-            <p className="quick-question">How’s this year treating you?</p>
-            {quickDone || byYear.get(LAST_YEAR)?.voted ? (
-              <div className="success-box">
-                <span className="success-icon">
-                  <Check size={17} />
-                </span>
-                <div>
-                  <b>Your take is in.</b>
-                  <span>Thanks for adding your voice to 2026.</span>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div
-                  className="rating-scale"
-                  role="group"
-                  aria-label="Rate 2026 from 1 to 10"
-                >
-                  {Array.from({ length: 10 }, (_, i) => i + 1).map((score) => (
-                    <button
-                      key={score}
-                      className={`rating-number ${quickScore === score ? "is-selected" : ""}`}
-                      onClick={() => {
-                        setQuickScore(score);
-                        setQuickError("");
-                      }}
-                      aria-pressed={quickScore === score}
-                    >
-                      {score}
-                    </button>
-                  ))}
-                </div>
-                <div className="rating-ends">
-                  <span>ROUGH</span>
-                  <span>REALLY GOOD</span>
-                </div>
-                {quickScore && (
-                  <div className="quick-submit-area">
-                    {!isSupabaseConfigured && (
-                      <div className="inline-notice">
-                        <Info size={15} /> Connect Supabase and Turnstile to
-                        submit a real vote.
-                      </div>
-                    )}
-                    {isSupabaseConfigured && (
-                      <>
-                        <Turnstile key={quickCaptcha} onToken={onQuickToken} />
-                        <button
-                          className="button button-primary quick-submit"
-                          disabled={
-                            !quickToken || quickSending || !sessionReady
-                          }
-                          onClick={submitQuick}
-                        >
-                          {quickSending ? (
-                            <LoaderCircle className="spin" size={16} />
-                          ) : null}{" "}
-                          {quickSending
-                            ? "Sending…"
-                            : `Submit ${quickScore}/10`}{" "}
-                          <ArrowRight size={15} />
-                        </button>
-                      </>
-                    )}
-                    {quickError && <p className="error-text">{quickError}</p>}
-                  </div>
-                )}
-                {!quickScore && (
-                  <p className="quick-hint">
-                    Choose a number. No login, just your honest feeling.
-                  </p>
-                )}
-              </>
-            )}
-            <div className="quick-divider" />
-            <div className="quick-card-bottom">
-              <span>
-                <Shield size={14} /> Anonymous by design
-              </span>
-              <button onClick={() => setSelectedYear(2026)}>
-                See this year <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
-          <div className="hero-decoration deco-sun">✳</div>
-          <div className="hero-decoration deco-star">✳</div>
-        </section>
-
+      <main id="home" className="dashboard-stage">
         {!isSupabaseConfigured && (
-          <div className="setup-banner wrap">
-            <div className="setup-icon">
-              <Info size={18} />
-            </div>
-            <div>
-              <b>Preview mode — no community data connected yet.</b>
-              <span>
-                {" "}
-                Ratings, comments, and real-time rankings will appear after
-                Supabase is configured. Nothing here is made up.
-              </span>
-            </div>
+          <div className="connection-pill">
+            <span /> PREVIEW MODE · COMMUNITY DATA NOT CONNECTED
           </div>
         )}
         {loadError && isSupabaseConfigured && (
-          <div className="error-banner wrap">
-            <AlertCircle size={17} />
-            <span>Couldn’t load community data. {loadError}</span>
-            <button
-              onClick={() => {
-                setOverviewLoading(true);
-                void refresh();
-              }}
-            >
-              Try again
-            </button>
-          </div>
+          <button
+            className="connection-pill connection-error"
+            onClick={() => {
+              setOverviewLoading(true);
+              void refresh();
+            }}
+          >
+            <AlertCircle size={13} /> Couldn’t load community data · Retry
+          </button>
         )}
 
-        <section className="years-section wrap" id="years">
-          <div className="section-heading">
-            <div>
-              <span className="section-kicker">100 YEARS AT A GLANCE</span>
-              <h2>Every year has a story.</h2>
-              <p>Tap a year to see its community score and add your own.</p>
+        <section className="dashboard-intro">
+          <div className="intro-kicker">
+            <span className="intro-star">✳</span> A CENTURY OF YOUR STORIES
+          </div>
+          <h1>
+            Was it a <em>good year?</em>
+          </h1>
+          <p>
+            Rate a year, share your memory, and see how the last hundred years
+            felt to everyone else.
+          </p>
+        </section>
+
+        <section
+          className="dark-heatmap-card"
+          id="years"
+          aria-label="Year rating heatmap"
+        >
+          <div className="dark-map-header">
+            <div className="dark-map-title">
+              <span className="dark-map-icon">
+                <BarChart3 size={16} />
+              </span>
+              <div>
+                <b>100 years, one view</b>
+                <span>1927—2026 · Select any tile to explore that year</span>
+              </div>
             </div>
-            <div className="legend">
+            <div className="dark-legend">
               <span>Hard year</span>
-              <div className="legend-gradient" />
+              <i />
               <span>Good year</span>
             </div>
           </div>
-          <div className="heatmap-card">
-            <div className="heatmap-top">
-              <div className="heatmap-label">
-                <span className="heatmap-mark">
-                  <BarChart3 size={16} />
+          <div className="dark-heatmap-grid">
+            {Array.from({ length: 10 }, (_, row) => (
+              <div className="dark-heatmap-row" key={row}>
+                <span className="dark-decade">
+                  {1927 + row * 10}
+                  <i>—</i>
+                  {String(1936 + row * 10).slice(-2)}
                 </span>
-                <div>
-                  <b>The hundred-year heatmap</b>
-                  <span>
-                    One cell, one year. Color appears after you’ve voted.
-                  </span>
+                <div className="dark-year-cells">
+                  {years.slice(row * 10, row * 10 + 10).map((year) => {
+                    const rowData = byYear.get(year);
+                    const score = rowData?.voted ? rowData.avg_score : null;
+                    return (
+                      <button
+                        key={year}
+                        className={`dark-year-cell ${score !== null ? "has-score" : ""} ${year === 2026 ? "current-year" : ""}`}
+                        style={
+                          score !== null
+                            ? { backgroundColor: scoreColor(score) }
+                            : undefined
+                        }
+                        onClick={() => setSelectedYear(year)}
+                        title={`${year}${score !== null ? ` · ${shortScore(score)}/10` : ""}`}
+                        aria-label={`Open ${year}${score !== null ? `, average ${shortScore(score)}` : ", no average shown yet"}`}
+                      >
+                        <span>{String(year).slice(-2)}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-              <span className="decade-label">
-                10 DECADES <span>·</span> 1927—2026
-              </span>
-            </div>
-            <div
-              className="heatmap-grid"
-              aria-label="Years 1927 to 2026, arranged by decade"
-            >
-              {Array.from({ length: 10 }, (_, row) => (
-                <div className="heatmap-row" key={row}>
-                  <span className="decade-year">
-                    {1927 + row * 10}–{String(1936 + row * 10).slice(-2)}
-                  </span>
-                  <div className="year-cells">
-                    {years.slice(row * 10, row * 10 + 10).map((year) => {
-                      const rowData = byYear.get(year);
-                      const score = rowData?.voted ? rowData.avg_score : null;
-                      return (
-                        <button
-                          key={year}
-                          className={`year-cell ${selectedYear === year ? "active" : ""} ${score !== null ? "has-score" : ""}`}
-                          style={
-                            score !== null
-                              ? { backgroundColor: scoreColor(score) }
-                              : undefined
-                          }
-                          onClick={() => setSelectedYear(year)}
-                          title={`${year}${score !== null ? ` · ${shortScore(score)}/10` : ""}`}
-                          aria-label={`Open ${year}${score !== null ? `, average ${shortScore(score)}` : ", not rated by you yet"}`}
-                        >
-                          {year % 10 === 0 ? String(year).slice(-2) : ""}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {overviewLoading && (
-              <div className="heatmap-state">
-                <LoaderCircle className="spin" size={16} /> Loading verified
-                community ratings…
-              </div>
-            )}
-            {!overviewLoading && overview.length === 0 && (
-              <div className="heatmap-state">
-                {isSupabaseConfigured
-                  ? "No ratings yet. Be the first to color in a year."
-                  : "Your community’s ratings will build this picture."}
-              </div>
-            )}
-            <div className="heatmap-bottom">
-              <span>
-                <span className="legend-empty" />
-                Not yet rated by you
-              </span>
-              <span>Minimum 5 votes to show an average</span>
-            </div>
+            ))}
+          </div>
+          <div className="dark-map-footer">
+            <span>
+              <i className="unrated-dot" /> No verified average yet
+            </span>
+            <span>
+              {overviewLoading ? (
+                <>
+                  <LoaderCircle size={12} className="spin" /> Checking ratings…
+                </>
+              ) : (
+                "Averages appear after your vote · 5+ votes to score"
+              )}
+            </span>
           </div>
         </section>
 
-        <section className="rankings-section wrap" id="rankings">
-          <div className="section-heading ranking-title">
-            <div>
-              <span className="section-kicker">THE PEOPLE HAVE SPOKEN</span>
-              <h2>Years worth talking about.</h2>
+        <section className="quick-rate-bar" aria-label="Quick rating for 2026">
+          <div className="quick-rate-copy">
+            <span>YOUR QUICK TAKE</span>
+            <b>
+              {quickDone || byYear.get(LAST_YEAR)?.voted
+                ? "2026 rated"
+                : "How’s 2026?"}
+            </b>
+          </div>
+          {quickDone || byYear.get(LAST_YEAR)?.voted ? (
+            <div className="quick-complete">
+              <Check size={15} /> Your voice is in
             </div>
-            <p>
-              Rankings are based on real community votes.
-              <br />
-              No ratings? No invented winners.
-            </p>
-          </div>
-          <div className="ranking-grid">
-            <RankingCard
-              title="The best years"
-              subtitle="Highest rated"
-              icon={<ArrowUpRight size={17} />}
-              className="best"
-              rows={ranked.best}
-              empty={
-                overviewLoading
-                  ? "Loading community rankings…"
-                  : "No eligible ratings yet. Cast a vote to start the list."
-              }
-              onOpen={setSelectedYear}
-            />
-            <RankingCard
-              title="The rough ones"
-              subtitle="Lowest rated"
-              icon={<ArrowDownRight size={17} />}
-              className="worst"
-              rows={ranked.worst}
-              empty={
-                overviewLoading
-                  ? "Loading community rankings…"
-                  : "No eligible ratings yet. Cast a vote to start the list."
-              }
-              onOpen={setSelectedYear}
-            />
-            <RankingCard
-              title="Love it or hate it"
-              subtitle="Most divisive"
-              icon={<Sparkles size={16} />}
-              className="divisive"
-              rows={ranked.divisive}
-              empty={
-                overviewLoading
-                  ? "Loading community rankings…"
-                  : "Not enough ratings to find a split yet."
-              }
-              onOpen={setSelectedYear}
-            />
-            <RankingCard
-              title="Still being discussed"
-              subtitle="Most commented"
-              icon={<MessageCircle size={16} />}
-              className="discussed"
-              rows={ranked.discussed}
-              empty={
-                overviewLoading
-                  ? "Loading community rankings…"
-                  : "No comments yet. Start a thoughtful conversation."
-              }
-              onOpen={setSelectedYear}
-              discussion
-            />
-          </div>
-        </section>
-
-        <section className="closing-note wrap">
-          <span className="closing-spark">✳</span>
-          <div>
-            <span className="section-kicker">A NOTE ON THE NUMBERS</span>
-            <h3>Some stories take time.</h3>
-            <p>
-              Year averages stay hidden until you’ve rated that year. A score
-              needs at least five votes to appear — because a handful of
-              opinions isn’t a consensus.
-            </p>
-          </div>
-          <button className="text-button" onClick={() => setSelectedYear(2026)}>
-            Add your voice <ArrowRight size={15} />
+          ) : (
+            <>
+              <div
+                className="quick-rate-scale"
+                role="group"
+                aria-label="Rate 2026 from 1 to 10"
+              >
+                {Array.from({ length: 10 }, (_, i) => i + 1).map((score) => (
+                  <button
+                    key={score}
+                    className={quickScore === score ? "selected" : ""}
+                    onClick={() => {
+                      setQuickScore(score);
+                      setQuickError("");
+                    }}
+                    aria-pressed={quickScore === score}
+                  >
+                    {score}
+                  </button>
+                ))}
+              </div>
+              <div className="quick-rate-endpoints">
+                <span>ROUGH</span>
+                <span>PEAK</span>
+              </div>
+              {quickScore && (
+                <div className="quick-submit-area dark-submit-popover">
+                  {!isSupabaseConfigured && (
+                    <div className="inline-notice">
+                      <Info size={14} /> Supabase + Turnstile setup is needed to
+                      save ratings.
+                    </div>
+                  )}
+                  {isSupabaseConfigured && (
+                    <>
+                      <Turnstile key={quickCaptcha} onToken={onQuickToken} />
+                      <button
+                        className="button button-primary quick-submit"
+                        disabled={!quickToken || quickSending || !sessionReady}
+                        onClick={submitQuick}
+                      >
+                        {quickSending ? (
+                          <LoaderCircle className="spin" size={15} />
+                        ) : null}
+                        {quickSending ? "Sending…" : `Submit ${quickScore}/10`}{" "}
+                        <ArrowRight size={14} />
+                      </button>
+                    </>
+                  )}
+                  {quickError && <p className="error-text">{quickError}</p>}
+                </div>
+              )}
+            </>
+          )}
+          <button
+            className="quick-see-year"
+            onClick={() => setSelectedYear(2026)}
+          >
+            Explore 2026 <ChevronRight size={14} />
           </button>
         </section>
+
+        <section
+          className="ranking-grid compact-rankings"
+          id="rankings"
+          aria-label="Community year rankings"
+        >
+          <RankingCard
+            title="Best years"
+            subtitle="TOP RATED"
+            icon={<ArrowUpRight size={15} />}
+            className="best"
+            rows={ranked.best}
+            empty={overviewLoading ? "Checking…" : "Waiting for enough votes"}
+            onOpen={setSelectedYear}
+          />
+          <RankingCard
+            title="Rough years"
+            subtitle="LOWEST SCORES"
+            icon={<ArrowDownRight size={15} />}
+            className="worst"
+            rows={ranked.worst}
+            empty={overviewLoading ? "Checking…" : "No scores yet"}
+            onOpen={setSelectedYear}
+          />
+          <RankingCard
+            title="Most divisive"
+            subtitle="LOVE / HATE"
+            icon={<Sparkles size={15} />}
+            className="divisive"
+            rows={ranked.divisive}
+            empty={overviewLoading ? "Checking…" : "Still finding the split"}
+            onOpen={setSelectedYear}
+          />
+          <RankingCard
+            title="Most discussed"
+            subtitle="COMMUNITY"
+            icon={<MessageCircle size={15} />}
+            className="discussed"
+            rows={ranked.discussed}
+            empty={overviewLoading ? "Checking…" : "No notes yet"}
+            onOpen={setSelectedYear}
+            discussion
+          />
+        </section>
+
+        <footer className="dashboard-footer" id="about">
+          <span>
+            <Shield size={13} /> Anonymous by design
+          </span>
+          <span className="footer-divider">·</span>
+          <span>Real voices only. No invented ratings or events.</span>
+          <button id="community" onClick={() => setSelectedYear(2026)}>
+            Add your voice <ArrowRight size={13} />
+          </button>
+        </footer>
       </main>
 
-      <footer className="footer wrap">
-        <a href="#/home" className="brand">
-          <span className="brand-mark">Y</span>
-          <span>
-            year<span className="brand-light">me</span>
-          </span>
-        </a>
-        <span>Made for the years we share.</span>
-        <span>
-          1927—2026 <span className="footer-dot">·</span> Anonymous by design
-        </span>
-      </footer>
       {selectedYear !== null && (
         <YearPanel
           year={selectedYear}
