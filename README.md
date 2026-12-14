@@ -58,11 +58,9 @@ Open the local URL Vite prints. Without Supabase configured, the site still runs
 ### 3. Deploy to GitHub Pages
 
 1. Push the repository to GitHub and open **Settings → Pages**. Choose **GitHub Actions** as the source.
-2. Add these **Repository variables** under **Settings → Secrets and variables → Actions → Variables** (they are public browser config, not secrets):
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY` (or the project's publishable/anon key)
-   - `VITE_TURNSTILE_SITE_KEY`
-3. The workflow at `.github/workflows/deploy.yml` builds with `base: '/YearMe/'` and deploys to Pages after pushes to `main` (or via manual workflow dispatch). The site uses `HashRouter`, so browser refreshes do not depend on GitHub Pages rewrite rules.
+2. The workflow includes this project's **public** Supabase URL and publishable key as defaults; optional repository variables with those names override them. Never put a service-role/secret key in a `VITE_` variable.
+3. Create a Cloudflare Turnstile widget for the deployed hostname and add its public site key as the `VITE_TURNSTILE_SITE_KEY` repository variable. Keep the Turnstile secret in Supabase Edge Function secrets, with `TURNSTILE_ALLOWED_HOSTNAMES` set to the site's hostname.
+4. The workflow at `.github/workflows/deploy.yml` builds with `base: '/YearMe/'` and deploys to Pages after pushes to `main` (or via manual workflow dispatch). The site uses `HashRouter`, so browser refreshes do not depend on GitHub Pages rewrite rules.
 
 If you rename the GitHub repository, change `base` in `vite.config.ts` to the exact, case-sensitive repository path. The `/YearMe/` base is configured for this repository.
 
