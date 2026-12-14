@@ -545,6 +545,21 @@ export default function App() {
             role="grid"
             aria-label={`Year ratings ${selectedWindow.start} to ${selectedWindow.end}, arranged by decade and final digit`}
           >
+            <div className="episode-grid-row episode-grid-header" role="row">
+              <span className="episode-axis-label" role="columnheader">
+                Digit
+              </span>
+              {visibleDecades.map((decade) => (
+                <span
+                  key={decade}
+                  className="episode-decade-heading"
+                  role="columnheader"
+                  aria-hidden={decade > selectedWindow.end}
+                >
+                  {decade <= selectedWindow.end ? `${decade}s` : ""}
+                </span>
+              ))}
+            </div>
             {lastDigits.map((digit) => (
               <div className="episode-grid-row" role="row" key={digit}>
                 <span className="episode-axis-spacer" aria-hidden="true" />
