@@ -36,10 +36,8 @@ import eventsSeed from "./data/events.seed.json";
 
 const FIRST_YEAR = 1927;
 const LAST_YEAR = 2026;
-const years = Array.from(
-  { length: LAST_YEAR - FIRST_YEAR + 1 },
-  (_, i) => FIRST_YEAR + i,
-);
+const decades = Array.from({ length: 11 }, (_, index) => 1920 + index * 10);
+const lastDigits = Array.from({ length: 10 }, (_, digit) => digit);
 const monthNames = [
   "Jan",
   "Feb",
@@ -67,20 +65,68 @@ type SeedEvent = {
 };
 const eventData = (eventsSeed as { years: SeedEvent[] }).years;
 
+const ratingBands = [
+  {
+    key: "awesome",
+    label: "Awesome",
+    range: "4.5–5.0",
+    min: 4.5,
+    color: "#195640",
+    text: "#fff",
+  },
+  {
+    key: "great",
+    label: "Great",
+    range: "3.8–4.4",
+    min: 3.8,
+    color: "#83bb78",
+    text: "#17251b",
+  },
+  {
+    key: "good",
+    label: "Good",
+    range: "3.0–3.7",
+    min: 3.0,
+    color: "#ead85d",
+    text: "#242116",
+  },
+  {
+    key: "average",
+    label: "Average",
+    range: "2.3–2.9",
+    min: 2.3,
+    color: "#efa052",
+    text: "#2b2119",
+  },
+  {
+    key: "bad",
+    label: "Bad",
+    range: "1.6–2.2",
+    min: 1.6,
+    color: "#bd4147",
+    text: "#fff",
+  },
+  {
+    key: "garbage",
+    label: "Garbage",
+    range: "1.0–1.5",
+    min: 1.0,
+    color: "#613c8e",
+    text: "#fff",
+  },
+] as const;
+function ratingBand(score: number) {
+  return ratingBands.find((band) => score >= band.min) ?? ratingBands.at(-1)!;
+}
 function scoreColor(score: number | null) {
-  if (score === null || !Number.isFinite(score)) return "transparent";
-  // Blue → warm gold → orange stays legible for common red/green color-vision deficiencies.
-  const stops = ["#477dda", "#65a7d4", "#b8a967", "#db8445", "#ef762f"].map(
-    (hex) => hex.match(/[a-f0-9]{2}/gi)!.map((part) => parseInt(part, 16)),
-  );
-  const position = Math.max(0, Math.min(4, score - 1));
-  const lower = Math.floor(position);
-  const upper = Math.min(4, lower + 1);
-  const t = position - lower;
-  const rgb = stops[lower].map((channel, index) =>
-    Math.round(channel + (stops[upper][index] - channel) * t),
-  );
-  return `rgb(${rgb.join(" ")})`;
+  return score === null || !Number.isFinite(score)
+    ? "transparent"
+    : ratingBand(score).color;
+}
+function scoreTextColor(score: number | null) {
+  return score === null || !Number.isFinite(score)
+    ? "#fff"
+    : ratingBand(score).text;
 }
 function shortScore(value: number | null) {
   return value === null ? "—" : value.toFixed(1);
@@ -171,6 +217,34 @@ export default function App() {
 
   const byYear = useMemo(
     () => new Map(overview.map((row) => [row.year, row])),
+    [overview],
+  );
+  const decadeAverages = useMemo(
+    () =>
+      new Map(
+        decades.map((decade) => {
+          const rows = overview.filter(
+            (item) => item.year >= decade && item.year < decade + 10,
+          );
+          const votes = rows.reduce(
+            (total, item) => total + (item.vote_count ?? 0),
+            0,
+          );
+          const scoreTotal = rows.reduce(
+            (total, item) => total + Number(item.score_sum ?? 0),
+            0,
+          );
+          return [
+            decade,
+            {
+              votes,
+              average: votes
+                ? Math.round((scoreTotal / votes) * 10) / 10
+                : null,
+            },
+          ] as const;
+        }),
+      ),
     [overview],
   );
   const hasCommunityData = useMemo(
@@ -356,7 +430,9 @@ export default function App() {
                     <span className="face-emoji" aria-hidden="true">
                       {face}
                     </span>
-                    <span className="face-label">{score} · {label}</span>
+                    <span className="face-label">
+                      {score} · {label}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -403,7 +479,7 @@ export default function App() {
         <section
           className="dark-heatmap-card"
           id="years"
-          aria-label="Year rating heatmap"
+          aria-label="Year ratings by decade and final digit"
         >
           <div className="dark-map-header">
             <div className="dark-map-title">
@@ -412,7 +488,9 @@ export default function App() {
               </span>
               <div>
                 <b>100 years, one view</b>
-                <span>1927—2026 · Select any tile to explore that year</span>
+                <span>
+                  Columns are decades · rows are the last digit of the year
+                </span>
               </div>
             </div>
             <form
@@ -453,71 +531,134 @@ export default function App() {
                 <span className="birth-error">{birthYearError}</span>
               )}
             </form>
-            <div className="dark-legend">
-              <span>BLUE · LOWER</span>
-              <i />
-              <span>ORANGE · HIGHER</span>
-            </div>
           </div>
-          <div className="dark-heatmap-grid">
-            {Array.from({ length: 10 }, (_, row) => (
-              <div className="dark-heatmap-row" key={row}>
-                <span className="dark-decade">
-                  {1927 + row * 10}
-                  <i>—</i>
-                  {String(1936 + row * 10).slice(-2)}
+          <div className="rating-legend" aria-label="Year rating colors">
+            {ratingBands.map((band) => (
+              <span className="rating-legend-item" key={band.key}>
+                <i className={`rating-swatch rating-${band.key}`} />
+                <b>{band.label}</b>
+                <small>{band.range}</small>
+              </span>
+            ))}
+          </div>
+          <div
+            className="episode-chart"
+            role="grid"
+            aria-label="Rows are final year digits, columns are decades"
+          >
+            <div className="episode-grid-row episode-grid-header" role="row">
+              <span className="episode-axis-label" role="columnheader">
+                YEAR
+              </span>
+              {decades.map((decade) => (
+                <span
+                  className="episode-decade-heading"
+                  role="columnheader"
+                  key={decade}
+                >
+                  {Math.floor(decade / 10)}0s
                 </span>
-                <div className="dark-year-cells">
-                  {years.slice(row * 10, row * 10 + 10).map((year) => {
-                    const rowData = byYear.get(year);
-                    const score = rowData?.voted ? rowData.avg_score : null;
-                    const ratedByMe = Boolean(rowData?.voted);
-                    const event = eventData.find((item) => item.year === year)
-                      ?.events[0];
+              ))}
+            </div>
+            {lastDigits.map((digit) => (
+              <div className="episode-grid-row" role="row" key={digit}>
+                <span className="episode-row-digit" role="rowheader">
+                  {digit}
+                </span>
+                {decades.map((decade) => {
+                  const year = decade + digit;
+                  if (year < FIRST_YEAR || year > LAST_YEAR)
                     return (
-                      <button
-                        key={year}
-                        className={`dark-year-cell neutral-${year % 4} ${score !== null ? "has-score" : ""} ${ratedByMe ? "is-rated" : ""} ${year === LAST_YEAR ? "current-year" : ""}`}
-                        style={
-                          score !== null
-                            ? { backgroundColor: scoreColor(score) }
-                            : undefined
-                        }
-                        onClick={() => setSelectedYear(year)}
-                        aria-label={`Open ${year}${ratedByMe ? ", you rated this year" : ""}${score !== null ? `, average ${shortScore(score)} out of 5` : ", no average shown yet"}`}
-                      >
-                        <span className="cell-year">{year}</span>
-                        {score !== null && (
-                          <span className="cell-average">
-                            {shortScore(score)}
-                          </span>
-                        )}
-                        {ratedByMe && (
-                          <span
-                            className="year-rated-mark"
-                            aria-label="You rated this year"
-                          >
-                            ✓
-                          </span>
-                        )}
-                        <span className="tile-tooltip" role="tooltip">
-                          <b>{year}</b>
-                          <span>
-                            {event
-                              ? event.title
-                              : "No verified event added yet."}
-                          </span>
-                        </span>
-                      </button>
+                      <span
+                        className="episode-blank"
+                        role="gridcell"
+                        aria-hidden="true"
+                        key={decade}
+                      />
                     );
-                  })}
-                </div>
+                  const rowData = byYear.get(year);
+                  const votes = rowData?.vote_count ?? 0;
+                  const average =
+                    votes >= 5 ? (rowData?.avg_score ?? null) : null;
+                  const ratedByMe = Boolean(rowData?.voted);
+                  const band = average === null ? null : ratingBand(average);
+                  const event = eventData.find((item) => item.year === year)
+                    ?.events[0];
+                  return (
+                    <button
+                      type="button"
+                      role="gridcell"
+                      key={decade}
+                      className={`episode-tile ${average === null ? "too-few" : `rating-${band?.key}`} ${ratedByMe ? "is-rated" : ""} ${year === LAST_YEAR ? "is-current" : ""} ${decade === 1920 ? "at-first-decade" : ""} ${decade === 2020 ? "at-last-decade" : ""}`}
+                      style={
+                        average === null
+                          ? undefined
+                          : {
+                              backgroundColor: scoreColor(average),
+                              color: scoreTextColor(average),
+                            }
+                      }
+                      onClick={() => setSelectedYear(year)}
+                      aria-label={`${year}${average === null ? `, ${votes} votes, fewer than five so no average shown` : `, average ${average.toFixed(1)} out of 5`}${ratedByMe ? ", you rated this year" : ""}`}
+                    >
+                      <span className="episode-score">
+                        {average === null ? "?" : average.toFixed(1)}
+                      </span>
+                      {ratedByMe && (
+                        <span
+                          className="episode-rated-mark"
+                          aria-label="You rated this year"
+                        >
+                          ✓
+                        </span>
+                      )}
+                      <span className="tile-tooltip" role="tooltip">
+                        <b>{year}</b>
+                        <span>
+                          {event ? event.title : "No verified event added yet."}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             ))}
+            <div className="episode-grid-row episode-average-row" role="row">
+              <span className="episode-average-label" role="rowheader">
+                AVG
+              </span>
+              {decades.map((decade) => {
+                const decadeAverage =
+                  decadeAverages.get(decade)?.average ?? null;
+                return (
+                  <span
+                    key={decade}
+                    role="gridcell"
+                    className={`episode-average-score ${decadeAverage === null ? "is-empty" : `rating-${ratingBand(decadeAverage).key}`}`}
+                    style={
+                      decadeAverage === null
+                        ? undefined
+                        : {
+                            backgroundColor: scoreColor(decadeAverage),
+                            color: scoreTextColor(decadeAverage),
+                          }
+                    }
+                    title={
+                      decadeAverage === null
+                        ? "No votes in this decade"
+                        : `Decade average ${decadeAverage.toFixed(1)} from real votes`
+                    }
+                  >
+                    {decadeAverage === null ? "—" : decadeAverage.toFixed(1)}
+                  </span>
+                );
+              })}
+            </div>
           </div>
           <div className="dark-map-footer">
             <span>
-              <i className="unrated-dot" /> Neutral tile = no published average
+              <i className="unrated-dot" /> ? means fewer than 5 votes ·
+              outlines mark your ratings or 2026
             </span>
             <span>
               {overviewLoading ? (
@@ -525,7 +666,7 @@ export default function App() {
                   <LoaderCircle size={12} className="spin" /> Checking ratings…
                 </>
               ) : (
-                "1–5 scale · average after your vote · minimum 5 votes"
+                "Cell scores need 5 votes · decade averages use every real vote"
               )}
             </span>
           </div>
@@ -826,8 +967,7 @@ function YearPanel({
   };
 
   const voted = snapshot?.has_voted ?? Boolean(overview?.voted);
-  const avg =
-    snapshot?.avg_score ?? (overview?.voted ? overview.avg_score : null);
+  const avg = snapshot?.avg_score ?? overview?.avg_score ?? null;
   const count = snapshot?.vote_count ?? overview?.vote_count ?? null;
   const currentMonthData = snapshot?.monthly ?? [];
   const commentRows: YearComment[] = snapshot?.comments ?? [];
@@ -881,7 +1021,7 @@ function YearPanel({
           <div className="score-top">
             <span>COMMUNITY SCORE</span>
             <span className="score-private">
-              <Shield size={12} /> PRIVATE UNTIL YOUR VOTE
+              <Shield size={12} /> REAL COMMUNITY VOTES
             </span>
           </div>
           <div className="score-main">
@@ -890,11 +1030,9 @@ function YearPanel({
             </strong>
             <span>/ 5</span>
             <div className="vote-count">
-              {!voted
-                ? `${count ?? 0} community votes · vote to reveal average`
-                : count !== null && count !== undefined && count < 5
-                  ? `Not enough votes yet · ${count} vote${count === 1 ? "" : "s"}`
-                  : `${count ?? 0} community votes`}
+              {count !== null && count !== undefined && count < 5
+                ? `Not enough votes yet · ${count} vote${count === 1 ? "" : "s"}`
+                : `${count ?? 0} community votes`}
             </div>
           </div>
           <div className="score-meter">

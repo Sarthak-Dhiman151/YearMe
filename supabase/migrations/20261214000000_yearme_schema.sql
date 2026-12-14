@@ -136,9 +136,8 @@ begin
 end;
 $$;
 
--- Private per-user aggregate visibility: average/divisiveness appear only after the
--- current anonymous account has voted for the corresponding year. Aggregate counts are
--- okay to show before voting. A minimum of five votes is required before the average.
+-- Initial aggregate RPC shape. The later public_decade_averages migration widens
+-- this result with score sums and publishes averages to every anonymous visitor.
 create or replace function public.get_year_overview()
 returns table(year integer, avg_score numeric, vote_count bigint, comment_count bigint, divisiveness numeric, voted boolean)
 language sql stable security definer set search_path = '' as $$
@@ -177,14 +176,14 @@ begin
     'has_voted', has_vote,
     'has_commented', exists(select 1 from public.year_comments c where c.year = p_year and c.user_id = auth.uid()),
     'my_vote', (select v.score from public.year_votes v where v.year = p_year and v.user_id = auth.uid()),
-    'avg_score', case when has_vote and (select count(*) from public.year_votes v where v.year = p_year) >= 5
+    'avg_score', case when (select count(*) from public.year_votes v where v.year = p_year) >= 5
       then (select round(avg(v.score)::numeric, 1) from public.year_votes v where v.year = p_year) else null end,
     'vote_count', (select count(*) from public.year_votes v where v.year = p_year),
     'monthly', coalesce((
       select jsonb_agg(jsonb_build_object(
         'month', m.month,
-        'avg_score', case when mine.my_vote is not null and agg.n >= 5 then round(agg.avg_score::numeric, 1) else null end,
-        'vote_count', case when mine.my_vote is not null then agg.n else null end,
+        'avg_score', case when agg.n >= 5 then round(agg.avg_score::numeric, 1) else null end,
+        'vote_count', agg.n,
         'my_vote', mine.my_vote
       ) order by m.month)
       from generate_series(1, case when p_year = extract(year from now())::integer then extract(month from now())::integer else 12 end) m(month)

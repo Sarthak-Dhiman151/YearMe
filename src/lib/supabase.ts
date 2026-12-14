@@ -25,6 +25,7 @@ export type YearOverview = {
   comment_count: number;
   divisiveness: number | null;
   voted: boolean;
+  score_sum: number | null;
 };
 export type YearComment = {
   id: string;
