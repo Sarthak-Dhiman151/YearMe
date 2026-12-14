@@ -3094,7 +3094,7 @@ body:has(.dark-app) {
 }
 .episode-grid-row {
   display: grid;
-  grid-template-columns: 34px repeat(11, minmax(0, 1fr));
+  grid-template-columns: 34px repeat(var(--decade-count, 11), minmax(0, 1fr));
   gap: 4px;
   min-width: 0;
   min-height: 0;
@@ -3297,7 +3297,7 @@ body:has(.dark-app) {
     font-size: 6px;
   }
   .episode-grid-row {
-    grid-template-columns: 28px repeat(11, minmax(0, 1fr));
+    grid-template-columns: 28px repeat(var(--decade-count, 11), minmax(0, 1fr));
     gap: 3px;
   }
   .episode-decade-heading {
@@ -3354,7 +3354,7 @@ body:has(.dark-app) {
     padding-block: 6px 4px;
   }
   .episode-grid-row {
-    grid-template-columns: 19px repeat(11, minmax(0, 1fr));
+    grid-template-columns: 19px repeat(var(--decade-count, 11), minmax(0, 1fr));
     gap: 2px;
   }
   .episode-axis-label,
@@ -3476,7 +3476,7 @@ body:has(.dark-app) {
   grid-template-rows: repeat(10, minmax(20px, 1fr)) 21px;
 }
 .episode-grid-row {
-  grid-template-columns: 28px repeat(11, minmax(0, 1fr));
+  grid-template-columns: 28px repeat(var(--decade-count, 11), minmax(0, 1fr));
 }
 .episode-axis-spacer {
   display: block;
@@ -3513,7 +3513,7 @@ body:has(.dark-app) {
     grid-template-rows: repeat(10, minmax(19px, 1fr)) 20px;
   }
   .episode-grid-row {
-    grid-template-columns: 22px repeat(11, minmax(0, 1fr));
+    grid-template-columns: 22px repeat(var(--decade-count, 11), minmax(0, 1fr));
     gap: 3px;
   }
   .episode-year {
@@ -3529,7 +3529,7 @@ body:has(.dark-app) {
     grid-template-rows: repeat(10, minmax(17px, 1fr)) 18px;
   }
   .episode-grid-row {
-    grid-template-columns: 19px repeat(11, minmax(0, 1fr));
+    grid-template-columns: 19px repeat(var(--decade-count, 11), minmax(0, 1fr));
     gap: 2px;
   }
   .episode-year {

@@ -1,6 +1,6 @@
 # YearMe
 
-A responsive, anonymous community scorecard for the years 1700–2026, with 100-year windows. Built with Vite, React, TypeScript, Tailwind CSS, Supabase Auth/Database/Edge Functions, Cloudflare Turnstile, and GitHub Pages.
+A responsive, anonymous community scorecard for the years 1700–2026, with historical century windows and a current 2000–2026 window. Built with Vite, React, TypeScript, Tailwind CSS, Supabase Auth/Database/Edge Functions, Cloudflare Turnstile, and GitHub Pages.
 
 YearMe starts with **no seeded votes, comments, scores, or historical events**. The empty historical event file is yours to populate after verification. Per-year scores are visible to everyone once they have at least five real votes; decade averages use only the real votes in that decade.
 
@@ -87,7 +87,7 @@ No event entries are bundled by default, to avoid presenting unverified historic
 
 ## Database and privacy notes
 
-- `year_votes` is unique on `(user_id, year)`; `month_votes` on `(user_id, year, month)`; `year_comments` on `(user_id, year)`. Check constraints enforce the 1700–2026 range, scores 1–5, valid months, and the 280-character comment limit. The dashboard displays one 100-year window at a time, with selectable historical ranges from 1700 onward.
+- `year_votes` is unique on `(user_id, year)`; `month_votes` on `(user_id, year, month)`; `year_comments` on `(user_id, year)`. Check constraints enforce the 1700–2026 range, scores 1–5, valid months, and the 280-character comment limit. The dashboard shows one period at a time: 100-year ranges from 1700 onward, plus a current 2000–2026 range.
 - Row Level Security is enabled for every table. There are no direct client table policies or client write grants. The browser reads only through authenticated, security-definer aggregate RPCs. The service-role write procedures can be executed only by Edge Functions.
 - Per-year average and divisiveness are visible to all anonymous visitors only after five votes; sparse year cells remain marked `?`. Decade averages use the sum and count of all real votes within each decade. Raw vote rows remain unavailable to clients, and the `voted` marker is personalized for the current anonymous session.
 - Anonymous auth is not durable identity across cleared browser storage/devices. It enforces one vote/comment per anonymous user ID, not per human being.
