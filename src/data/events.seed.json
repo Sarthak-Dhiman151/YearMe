@@ -1,0 +1,4 @@
+{
+  "_readme": "Editable historical event seed. Intentionally empty: verify every event and source before adding it. Use { \"year\": 1969, \"events\": [{ \"month\": 7, \"title\": \"Verified event title\", \"source\": \"https://...\" }] }.",
+  "years": []
+}

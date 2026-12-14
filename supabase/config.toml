@@ -1,0 +1,10 @@
+project_id = "yearme"
+
+[functions.submit-vote]
+verify_jwt = true
+
+[functions.submit-comment]
+verify_jwt = true
+
+[functions.comment-action]
+verify_jwt = true
