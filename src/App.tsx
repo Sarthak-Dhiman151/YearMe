@@ -5,7 +5,6 @@ import {
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
-  BarChart3,
   CalendarDays,
   Check,
   ChevronRight,
@@ -53,11 +52,11 @@ const monthNames = [
   "Dec",
 ];
 const ratingChoices = [
-  { score: 1, face: "😣", label: "Awful" },
-  { score: 2, face: "🙁", label: "Rough" },
-  { score: 3, face: "😐", label: "Okay" },
-  { score: 4, face: "🙂", label: "Good" },
-  { score: 5, face: "🤩", label: "Peak" },
+  { score: 1, label: "Awful" },
+  { score: 2, label: "Rough" },
+  { score: 3, label: "Okay" },
+  { score: 4, label: "Good" },
+  { score: 5, label: "Peak" },
 ];
 type SeedEvent = {
   year: number;
@@ -158,8 +157,6 @@ export default function App() {
   const [quickSending, setQuickSending] = useState(false);
   const [quickError, setQuickError] = useState("");
   const [quickDone, setQuickDone] = useState(false);
-  const [birthYearInput, setBirthYearInput] = useState("");
-  const [birthYearError, setBirthYearError] = useState("");
   const quickAttempt = useRef(false);
   const location = useLocation();
 
@@ -340,31 +337,6 @@ export default function App() {
 
   return (
     <div className="app-shell dark-app">
-      <header className="topbar dark-topbar">
-        <a href="#/home" className="brand dark-brand" aria-label="YearMe home">
-          <span className="brand-mark">
-            <CalendarDays size={16} />
-          </span>
-          <span>
-            Year<span className="brand-light">Me</span>
-          </span>
-        </a>
-        <nav className="nav-links dark-nav">
-          <a href="#/years">Explore years</a>
-          <a href="#/rankings">Leaderboard</a>
-          <a href="#/community">Community</a>
-          <a href="#/about">About</a>
-        </nav>
-        <div className="header-actions">
-          <button className="header-rate" onClick={() => setSelectedYear(2026)}>
-            Rate a year <ArrowRight size={14} />
-          </button>
-          <span className="anonymous-chip">
-            <Shield size={13} /> Anonymous
-          </span>
-        </div>
-      </header>
-
       <main id="home" className="dashboard-stage">
         {!isSupabaseConfigured && (
           <div className="connection-pill">
@@ -384,9 +356,7 @@ export default function App() {
         )}
 
         <section className="dashboard-intro">
-          <div className="intro-kicker">
-            <span className="intro-star">✳</span> A CENTURY OF YOUR STORIES
-          </div>
+          <div className="intro-kicker">A CENTURY OF YOUR STORIES</div>
           <h1>
             Was it a <em>good year?</em>
           </h1>
@@ -416,7 +386,7 @@ export default function App() {
                 role="group"
                 aria-label="Rate 2026 from one to five"
               >
-                {ratingChoices.map(({ score, face, label }) => (
+                {ratingChoices.map(({ score, label }) => (
                   <button
                     key={score}
                     className={quickScore === score ? "selected" : ""}
@@ -427,9 +397,6 @@ export default function App() {
                     aria-pressed={quickScore === score}
                     title={`${score} of 5 — ${label}`}
                   >
-                    <span className="face-emoji" aria-hidden="true">
-                      {face}
-                    </span>
                     <span className="face-label">
                       {score} · {label}
                     </span>
@@ -481,57 +448,6 @@ export default function App() {
           id="years"
           aria-label="Year ratings by decade and final digit"
         >
-          <div className="dark-map-header">
-            <div className="dark-map-title">
-              <span className="dark-map-icon">
-                <BarChart3 size={16} />
-              </span>
-              <div>
-                <b>100 years, one view</b>
-                <span>
-                  Columns are decades · rows are the last digit of the year
-                </span>
-              </div>
-            </div>
-            <form
-              className="birth-year-jump"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const year = Number(birthYearInput);
-                if (
-                  !Number.isInteger(year) ||
-                  year < FIRST_YEAR ||
-                  year > LAST_YEAR
-                ) {
-                  setBirthYearError("Use 1927–2026");
-                  return;
-                }
-                setBirthYearError("");
-                setSelectedYear(year);
-              }}
-            >
-              <label htmlFor="birth-year">Jump to your birth year</label>
-              <input
-                id="birth-year"
-                type="number"
-                min={FIRST_YEAR}
-                max={LAST_YEAR}
-                value={birthYearInput}
-                onChange={(event) => {
-                  setBirthYearInput(event.target.value);
-                  setBirthYearError("");
-                }}
-                placeholder="e.g. 1991"
-                aria-label="Jump to your birth year"
-              />
-              <button type="submit">
-                Jump <ArrowRight size={12} />
-              </button>
-              {birthYearError && (
-                <span className="birth-error">{birthYearError}</span>
-              )}
-            </form>
-          </div>
           <div className="rating-legend" aria-label="Year rating colors">
             {ratingBands.map((band) => (
               <span className="rating-legend-item" key={band.key}>
@@ -544,27 +460,11 @@ export default function App() {
           <div
             className="episode-chart"
             role="grid"
-            aria-label="Rows are final year digits, columns are decades"
+            aria-label="Year ratings arranged by decade and final digit"
           >
-            <div className="episode-grid-row episode-grid-header" role="row">
-              <span className="episode-axis-label" role="columnheader">
-                YEAR
-              </span>
-              {decades.map((decade) => (
-                <span
-                  className="episode-decade-heading"
-                  role="columnheader"
-                  key={decade}
-                >
-                  {Math.floor(decade / 10)}0s
-                </span>
-              ))}
-            </div>
             {lastDigits.map((digit) => (
               <div className="episode-grid-row" role="row" key={digit}>
-                <span className="episode-row-digit" role="rowheader">
-                  {digit}
-                </span>
+                <span className="episode-axis-spacer" aria-hidden="true" />
                 {decades.map((decade) => {
                   const year = decade + digit;
                   if (year < FIRST_YEAR || year > LAST_YEAR)
@@ -601,6 +501,7 @@ export default function App() {
                       onClick={() => setSelectedYear(year)}
                       aria-label={`${year}${average === null ? `, ${votes} votes, fewer than five so no average shown` : `, average ${average.toFixed(1)} out of 5`}${ratedByMe ? ", you rated this year" : ""}`}
                     >
+                      <span className="episode-year">{year}</span>
                       <span className="episode-score">
                         {average === null ? "?" : average.toFixed(1)}
                       </span>
@@ -685,7 +586,6 @@ export default function App() {
               </>
             ) : (
               <>
-                <span className="first-rate-spark">✳</span>
                 <b>
                   {hasCommunityData
                     ? "Rate a year to unlock rankings"
@@ -1067,7 +967,7 @@ function YearPanel({
           ) : (
             <>
               <div className="panel-rating-scale">
-                {ratingChoices.map(({ score: n, face, label }) => (
+                {ratingChoices.map(({ score: n, label }) => (
                   <button
                     key={n}
                     className={score === n ? "is-selected" : ""}
@@ -1076,8 +976,7 @@ function YearPanel({
                     aria-pressed={score === n}
                     title={`${n}/5 · ${label}`}
                   >
-                    <span aria-hidden="true">{face}</span>
-                    <small>{n}</small>
+                    <strong>{n}</strong>
                   </button>
                 ))}
               </div>
@@ -1161,7 +1060,7 @@ function YearPanel({
               {!selectedMonth?.my_vote && (
                 <>
                   <div className="mini-scale">
-                    {ratingChoices.map(({ score: n, face, label }) => (
+                    {ratingChoices.map(({ score: n, label }) => (
                       <button
                         key={n}
                         className={monthScore === n ? "is-selected" : ""}
@@ -1169,8 +1068,7 @@ function YearPanel({
                         aria-label={`${n} of 5 — ${label}`}
                         title={`${n}/5 · ${label}`}
                       >
-                        <span aria-hidden="true">{face}</span>
-                        <small>{n}</small>
+                        <strong>{n}</strong>
                       </button>
                     ))}
                   </div>

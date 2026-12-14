@@ -903,14 +903,6 @@ textarea:focus-visible {
   position: relative;
   overflow: hidden;
 }
-.score-panel:after {
-  content: "✳";
-  position: absolute;
-  right: 20px;
-  top: 18px;
-  font-size: 32px;
-  color: #ffffff0e;
-}
 .score-top {
   display: flex;
   justify-content: space-between;
@@ -3595,5 +3587,82 @@ body:has(.dark-app) {
   }
   .dashboard-footer {
     min-height: 14px;
+  }
+}
+
+/* Compact year-first tiles: show the full year inside each cell, not on axes. */
+.episode-chart {
+  grid-template-rows: repeat(10, minmax(20px, 1fr)) 21px;
+}
+.episode-grid-row {
+  grid-template-columns: 28px repeat(11, minmax(0, 1fr));
+}
+.episode-axis-spacer {
+  display: block;
+  min-width: 0;
+}
+.episode-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.episode-year {
+  font: 500 7px/1 var(--mono);
+  letter-spacing: -0.55px;
+  opacity: 0.88;
+}
+.episode-score,
+.episode-tile.too-few .episode-score {
+  font-size: 11px;
+  line-height: 1;
+}
+.dark-app .panel-rating-scale button strong,
+.dark-app .mini-scale button strong {
+  color: #b1ada5;
+  font: 700 16px/1 var(--mono);
+}
+.dark-app .panel-rating-scale button.is-selected strong,
+.dark-app .mini-scale button.is-selected strong {
+  color: #49371c;
+}
+@media (max-width: 760px) {
+  .episode-chart {
+    grid-template-rows: repeat(10, minmax(19px, 1fr)) 20px;
+  }
+  .episode-grid-row {
+    grid-template-columns: 22px repeat(11, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .episode-year {
+    font-size: 6px;
+  }
+  .episode-score,
+  .episode-tile.too-few .episode-score {
+    font-size: 9px;
+  }
+}
+@media (max-width: 540px) {
+  .episode-chart {
+    grid-template-rows: repeat(10, minmax(17px, 1fr)) 18px;
+  }
+  .episode-grid-row {
+    grid-template-columns: 19px repeat(11, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .episode-year {
+    font-size: 5px;
+    letter-spacing: -0.6px;
+  }
+  .episode-score,
+  .episode-tile.too-few .episode-score {
+    font-size: 7px;
+    letter-spacing: -0.5px;
+  }
+}
+@media (max-height: 620px) {
+  .episode-chart {
+    grid-template-rows: repeat(10, minmax(17px, 1fr)) 18px;
   }
 }
