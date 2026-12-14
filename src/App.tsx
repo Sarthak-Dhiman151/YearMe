@@ -3,7 +3,6 @@ import { useLocation } from "react-router-dom";
 import {
   AlertCircle,
   ArrowDownRight,
-  ArrowRight,
   ArrowUpRight,
   CalendarDays,
   Check,
@@ -14,7 +13,7 @@ import {
   LoaderCircle,
   MessageCircle,
   Shield,
-  Sparkles,
+  Scale,
   ThumbsUp,
   X,
 } from "lucide-react";
@@ -156,6 +155,8 @@ export default function App() {
   const [loadError, setLoadError] = useState("");
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [windowStart, setWindowStart] = useState(1927);
+  const [focusedGridYear, setFocusedGridYear] = useState(2026);
+  const gridTileRefs = useRef(new Map<number, HTMLButtonElement>());
   const [sessionReady, setSessionReady] = useState(false);
   const [quickScore, setQuickScore] = useState<number | null>(null);
   const [quickToken, setQuickToken] = useState("");
@@ -229,6 +230,57 @@ export default function App() {
     { length: 10 },
     (_, index) => Math.floor(selectedWindow.start / 10) * 10 + index * 10,
   );
+  const initialFocusYear =
+    focusedGridYear >= selectedWindow.start &&
+    focusedGridYear <= selectedWindow.end
+      ? focusedGridYear
+      : selectedWindow.start;
+  const moveGridFocus = (
+    year: number,
+    key: string,
+    event: React.KeyboardEvent<HTMLButtonElement>,
+  ) => {
+    const column = visibleDecades.indexOf(Math.floor(year / 10) * 10);
+    const digit = year % 10;
+    let target: number | undefined;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      const delta = key === "ArrowRight" ? 1 : -1;
+      for (
+        let nextColumn = column + delta;
+        nextColumn >= 0 && nextColumn < visibleDecades.length;
+        nextColumn += delta
+      ) {
+        const candidate = visibleDecades[nextColumn] + digit;
+        if (
+          candidate >= selectedWindow.start &&
+          candidate <= selectedWindow.end
+        ) {
+          target = candidate;
+          break;
+        }
+      }
+    } else if (key === "ArrowUp" || key === "ArrowDown") {
+      const delta = key === "ArrowDown" ? 1 : -1;
+      for (
+        let nextDigit = digit + delta;
+        nextDigit >= 0 && nextDigit <= 9;
+        nextDigit += delta
+      ) {
+        const candidate = visibleDecades[column] + nextDigit;
+        if (
+          candidate >= selectedWindow.start &&
+          candidate <= selectedWindow.end
+        ) {
+          target = candidate;
+          break;
+        }
+      }
+    }
+    if (target === undefined) return;
+    event.preventDefault();
+    setFocusedGridYear(target);
+    requestAnimationFrame(() => gridTileRefs.current.get(target!)?.focus());
+  };
   const decadeAverages = useMemo(
     () =>
       new Map(
@@ -369,19 +421,14 @@ export default function App() {
         )}
 
         <section className="dashboard-intro">
-          <div className="intro-kicker">A CENTURY OF YOUR STORIES</div>
-          <h1>
-            Was it a <em>good year?</em>
-          </h1>
-          <p>
-            Rate a year, share your memory, and see how the last hundred years
-            felt to everyone else.
-          </p>
+          <div className="intro-kicker">Years from 1700</div>
+          <h1>Was it a good year?</h1>
+          <p>Rate a year, add a memory, and compare real community votes.</p>
         </section>
 
         <section className="quick-rate-bar" aria-label="Quick rating for 2026">
           <div className="quick-rate-copy">
-            <span>YOUR QUICK TAKE</span>
+            <span>Rate 2026</span>
             <b>
               {quickDone || byYear.get(LAST_YEAR)?.voted
                 ? "2026 rated"
@@ -410,7 +457,7 @@ export default function App() {
                     aria-pressed={quickScore === score}
                     title={`${score} of 5 — ${label}`}
                   >
-                    <span className="face-label">
+                    <span className="rating-choice-label">
                       {score} · {label}
                     </span>
                   </button>
@@ -452,7 +499,7 @@ export default function App() {
             className="quick-see-year"
             onClick={() => setSelectedYear(2026)}
           >
-            Explore 2026 <ChevronRight size={14} />
+            Explore 2026
           </button>
         </section>
 
@@ -463,6 +510,7 @@ export default function App() {
         >
           <div
             className="year-window-bar"
+            role="group"
             aria-label="Choose a 100-year window"
           >
             {YEAR_WINDOWS.map((window) => (
@@ -489,7 +537,7 @@ export default function App() {
           <div
             className="episode-chart"
             role="grid"
-            aria-label="Year ratings arranged by decade and final digit"
+            aria-label={`Year ratings ${selectedWindow.start} to ${selectedWindow.end}, arranged by decade and final digit`}
           >
             {lastDigits.map((digit) => (
               <div className="episode-grid-row" role="row" key={digit}>
@@ -518,6 +566,15 @@ export default function App() {
                       type="button"
                       role="gridcell"
                       key={decade}
+                      tabIndex={initialFocusYear === year ? 0 : -1}
+                      ref={(node) => {
+                        if (node) gridTileRefs.current.set(year, node);
+                        else gridTileRefs.current.delete(year);
+                      }}
+                      onFocus={() => setFocusedGridYear(year)}
+                      onKeyDown={(event) =>
+                        moveGridFocus(year, event.key, event)
+                      }
                       className={`episode-tile ${average === null ? "too-few" : `rating-${band?.key}`} ${ratedByMe ? "is-rated" : ""} ${year === LAST_YEAR ? "is-current" : ""} ${decade === visibleDecades[0] ? "at-first-decade" : ""} ${decade === visibleDecades.at(-1) ? "at-last-decade" : ""}`}
                       style={
                         average === null
@@ -586,8 +643,7 @@ export default function App() {
           </div>
           <div className="dark-map-footer">
             <span>
-              <i className="unrated-dot" /> ? means fewer than 5 votes ·
-              outlines mark your ratings or 2026
+              ? means fewer than 5 votes · outlines mark your ratings or 2026
             </span>
             <span>
               {overviewLoading ? (
@@ -619,17 +675,11 @@ export default function App() {
                     ? "Rate a year to unlock rankings"
                     : "Be the first to rate"}
                 </b>
-                <button onClick={() => setSelectedYear(1947)}>
-                  1947 <ArrowRight size={12} />
-                </button>
+                <button onClick={() => setSelectedYear(1947)}>1947</button>
                 <span className="first-rate-separator">,</span>
-                <button onClick={() => setSelectedYear(1991)}>
-                  1991 <ArrowRight size={12} />
-                </button>
+                <button onClick={() => setSelectedYear(1991)}>1991</button>
                 <span className="first-rate-separator">or</span>
-                <button onClick={() => setSelectedYear(2020)}>
-                  2020 <ArrowRight size={12} />
-                </button>
+                <button onClick={() => setSelectedYear(2020)}>2020</button>
                 <span className="first-rate-note">pick one to start</span>
               </>
             )}
@@ -661,7 +711,7 @@ export default function App() {
             <RankingCard
               title="Most divisive"
               subtitle="LOVE / HATE"
-              icon={<Sparkles size={15} />}
+              icon={<Scale size={15} />}
               className="divisive"
               rows={ranked.divisive}
               empty={overviewLoading ? "Checking…" : "Still finding the split"}
@@ -686,7 +736,7 @@ export default function App() {
           <span className="footer-divider">·</span>
           <span>Real voices only. No invented ratings or events.</span>
           <button id="community" onClick={() => setSelectedYear(2026)}>
-            Add your voice <ArrowRight size={13} />
+            Add your voice
           </button>
         </footer>
       </main>
@@ -790,6 +840,10 @@ function YearPanel({
     id: string;
     type: "upvote" | "report";
   } | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const thisYear = new Date().getFullYear();
   const latestMonth = year === thisYear ? new Date().getMonth() + 1 : 12;
   const eventList = eventData.find((item) => item.year === year)?.events ?? [];
@@ -818,16 +872,41 @@ function YearPanel({
     void refreshSnapshot();
   }, [refreshSnapshot]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    requestAnimationFrame(() => closeButtonRef.current?.focus());
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((element) => element.getClientRects().length > 0);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable.at(-1)!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     document.body.classList.add("panel-open");
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.classList.remove("panel-open");
+      opener?.focus();
     };
-  }, [onClose]);
+  }, []);
 
   const onToken = useCallback((value: string) => setToken(value), []);
   const submit = async (
@@ -913,16 +992,15 @@ function YearPanel({
       }}
     >
       <aside
+        ref={dialogRef}
         className="year-panel"
         aria-label={`${year} year details`}
         role="dialog"
         aria-modal="true"
       >
         <div className="panel-topline">
-          <span>
-            <span className="panel-live-dot" /> YEAR IN FOCUS
-          </span>
           <button
+            ref={closeButtonRef}
             className="close-button"
             onClick={onClose}
             aria-label="Close year details"
@@ -984,7 +1062,7 @@ function YearPanel({
             </span>
             <div>
               <h3>What’s your take?</h3>
-              <p>Your first rating stays yours — one vote per year.</p>
+              <p>Your first rating stays yours. One vote per year.</p>
             </div>
           </div>
           {snapshot?.my_vote ? (
@@ -1025,7 +1103,7 @@ function YearPanel({
                     {sending ? (
                       <LoaderCircle size={15} className="spin" />
                     ) : null}{" "}
-                    Cast my rating <ArrowRight size={15} />
+                    Cast my rating
                   </button>
                 </>
               )}
@@ -1113,7 +1191,7 @@ function YearPanel({
                         disabled={!monthScore || !token || sending}
                         onClick={() => void submit("month")}
                       >
-                        Save monthly rating <ArrowRight size={14} />
+                        Save monthly rating
                       </button>
                     </>
                   )}
@@ -1126,7 +1204,7 @@ function YearPanel({
         <section className="panel-section events-section">
           <div className="panel-section-title">
             <span className="section-icon">
-              <Clock3 size={15} />
+              <CalendarDays size={15} />
             </span>
             <div>
               <h3>A few moments from {year}</h3>
@@ -1143,7 +1221,7 @@ function YearPanel({
                   <div>
                     <b>{item.title}</b>
                     <a href={item.source} target="_blank" rel="noreferrer">
-                      Source <ArrowRight size={12} />
+                      View source
                     </a>
                   </div>
                 </li>
@@ -1160,7 +1238,7 @@ function YearPanel({
         <section className="panel-section alive-section">
           <div className="panel-section-title">
             <span className="section-icon">
-              <Sparkles size={15} />
+              <Clock3 size={15} />
             </span>
             <div>
               <h3>Were you alive then?</h3>
@@ -1214,12 +1292,15 @@ function YearPanel({
           )}
           {canComment && !snapshot?.has_commented && (
             <div className="comment-compose">
+              <label className="comment-label" htmlFor="year-note">
+                Your memory
+              </label>
               <textarea
+                id="year-note"
                 value={comment}
                 onChange={(e) => setComment(e.target.value.slice(0, 280))}
                 placeholder="What do you remember? Keep it kind…"
                 maxLength={280}
-                aria-label="Write a comment"
               />
               <div className="compose-bottom">
                 <span className={comment.length > 250 ? "near-limit" : ""}>
@@ -1246,8 +1327,7 @@ function YearPanel({
                     }
                     onClick={() => void submit("comment")}
                   >
-                    {sending ? "Posting…" : "Post note"}{" "}
-                    <ArrowRight size={14} />
+                    {sending ? "Posting…" : "Post note"}
                   </button>
                 </>
               )}
@@ -1310,8 +1390,7 @@ function YearPanel({
                         disabled={!token || sending}
                         onClick={() => void submit(action.type)}
                       >
-                        {action.type === "report" ? "Send report" : "Confirm"}{" "}
-                        <ArrowRight size={13} />
+                        {action.type === "report" ? "Send report" : "Confirm"}
                       </button>
                       <button
                         className="cancel-action"
