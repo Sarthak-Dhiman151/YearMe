@@ -227,10 +227,10 @@ export default function App() {
     YEAR_WINDOWS.find((window) => window.start === windowStart) ??
     YEAR_WINDOWS.at(-1)!;
   const firstVisibleDecade = Math.floor(selectedWindow.start / 10) * 10;
+  // Keep every range on the same ten-decade chart; the latest range leaves
+  // future years blank rather than compressing the years that have occurred.
   const visibleDecades = Array.from(
-    {
-      length: Math.ceil((selectedWindow.end - firstVisibleDecade + 1) / 10),
-    },
+    { length: 10 },
     (_, index) => firstVisibleDecade + index * 10,
   );
   const initialFocusYear =
@@ -620,6 +620,16 @@ export default function App() {
                 AVG
               </span>
               {visibleDecades.map((decade) => {
+                if (decade > selectedWindow.end) {
+                  return (
+                    <span
+                      key={decade}
+                      className="episode-blank"
+                      role="gridcell"
+                      aria-hidden="true"
+                    />
+                  );
+                }
                 const decadeAverage =
                   decadeAverages.get(decade)?.average ?? null;
                 return (
