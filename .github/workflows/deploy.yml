@@ -26,8 +26,10 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # These are public client values (never use a service-role key here).
+          # Repository variables can override the defaults if the project changes.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://whmydtidhpokjxymcnuj.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_Uk9IQDu6xQd09VqqkFDDzw_b7yDHVdv' }}
           VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
