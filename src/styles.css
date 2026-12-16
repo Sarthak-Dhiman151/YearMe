@@ -3789,19 +3789,15 @@ body:has(.dark-app) {
 html:has(.dark-app),
 body:has(.dark-app),
 #root:has(.dark-app) {
-  height: auto;
-  min-height: 100%;
-  overflow-x: hidden;
-  overflow-y: auto;
-}
-body:has(.dark-app),
-#root:has(.dark-app) {
-  min-height: 100svh;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 .dark-app {
-  min-height: 100svh;
-  height: auto;
-  overflow: visible;
+  min-height: 0;
+  height: 100dvh;
+  overflow: hidden;
   font-family: "Manrope", "Avenir Next", sans-serif;
   font-size: 15px;
   line-height: 1.55;
@@ -3811,10 +3807,15 @@ body:has(.dark-app),
 }
 .dashboard-stage {
   width: min(1120px, calc(100% - 48px));
-  flex: 0 0 auto;
-  justify-content: flex-start;
-  gap: 18px;
-  padding: 28px 0 32px;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  justify-content: stretch;
+  gap: clamp(6px, 1.1vh, 12px);
+  padding: clamp(8px, 1.6vh, 16px) 0;
+  overflow: hidden;
 }
 .dashboard-intro {
   padding: 8px 0 0;
@@ -3830,19 +3831,19 @@ body:has(.dark-app),
   letter-spacing: 0.08em;
 }
 .dashboard-intro h1 {
-  margin: 9px 0 8px;
+  margin: 5px 0 4px;
   color: #f4f2ed;
   font:
-    700 clamp(36px, 4.2vw, 54px)/1.08 "Manrope",
+    700 clamp(28px, 4vh, 42px)/1.06 "Manrope",
     "Avenir Next",
     sans-serif;
-  letter-spacing: -1.9px;
+  letter-spacing: -1.4px;
 }
 .dashboard-intro p {
   max-width: 60ch;
   color: #b3b0aa;
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.4;
 }
 .connection-pill {
   top: 18px;
@@ -3853,9 +3854,9 @@ body:has(.dark-app),
   letter-spacing: 0.02em;
 }
 .quick-rate-bar {
-  min-height: 82px;
-  gap: 16px;
-  padding: 14px 18px;
+  min-height: 64px;
+  gap: 12px;
+  padding: 8px 12px;
   border-radius: 12px;
   background: #1b1c1f;
 }
@@ -3881,12 +3882,12 @@ body:has(.dark-app),
   gap: 8px;
 }
 .dark-app .quick-rate-scale button {
-  min-height: 50px;
+  min-height: 42px;
   border-radius: 8px;
   font-size: 15px;
 }
 .rating-choice-label {
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1.25;
 }
 .quick-see-year {
@@ -3902,19 +3903,20 @@ body:has(.dark-app),
   left: 174px;
 }
 .dark-heatmap-card {
-  min-height: 620px;
-  flex: 0 0 auto;
-  padding: 18px 20px 14px;
+  min-height: 0;
+  height: 100%;
+  flex: 1 1 auto;
+  padding: 10px 14px 8px;
   border-radius: 14px;
   border-color: #393a3e;
   background: #1b1c1f;
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.16);
 }
 .dark-map-header {
-  min-height: 42px;
-  flex-basis: 42px;
-  gap: 16px;
-  padding-bottom: 10px;
+  min-height: 34px;
+  flex: 0 0 34px;
+  gap: 12px;
+  padding-bottom: 6px;
 }
 .dark-map-title {
   gap: 11px;
@@ -3947,12 +3949,12 @@ body:has(.dark-app),
   height: 7px;
 }
 .year-window-bar {
-  gap: 8px;
-  padding: 12px 0 4px;
+  gap: 6px;
+  padding: 6px 0 2px;
 }
 .year-window-bar button {
-  min-height: 46px;
-  padding: 8px 12px;
+  min-height: 36px;
+  padding: 5px 10px;
   border-radius: 8px;
   font:
     600 12px/1.3 "Manrope",
@@ -3962,8 +3964,8 @@ body:has(.dark-app),
 }
 .rating-legend {
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
-  padding: 12px 0 11px;
+  gap: 6px 8px;
+  padding: 6px 0;
 }
 .rating-legend-item {
   gap: 7px;
@@ -3986,13 +3988,14 @@ body:has(.dark-app),
   border-radius: 3px;
 }
 .episode-chart {
-  grid-template-rows: 28px repeat(10, minmax(36px, 1fr)) 32px;
-  gap: 5px;
-  padding: 12px 0 9px;
+  min-height: 0;
+  grid-template-rows: 20px repeat(10, minmax(0, 1fr)) 22px;
+  gap: 3px;
+  padding: 6px 0 4px;
 }
 .episode-grid-row {
-  grid-template-columns: 40px repeat(var(--decade-count, 10), minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: 36px repeat(var(--decade-count, 10), minmax(0, 1fr));
+  gap: 4px;
 }
 .episode-grid-header {
   border-bottom: 1px solid rgba(225, 221, 211, 0.1);
@@ -4054,10 +4057,10 @@ body:has(.dark-app),
   flex: 1 1 260px;
 }
 .first-rate-strip {
-  min-height: 66px;
+  min-height: 42px;
   flex: 0 0 auto;
-  gap: 9px;
-  padding: 12px 16px;
+  gap: 6px;
+  padding: 6px 10px;
   border-radius: 10px;
   color: #c6c2b9;
   font-size: 13px;
@@ -4069,8 +4072,8 @@ body:has(.dark-app),
   font-weight: 600;
 }
 .first-rate-strip button {
-  min-height: 40px;
-  padding: 8px 12px;
+  min-height: 32px;
+  padding: 5px 10px;
   border-radius: 7px;
   font:
     600 12px/1.2 "Manrope",
@@ -4081,12 +4084,13 @@ body:has(.dark-app),
   font-size: 11px;
 }
 .compact-rankings {
+  min-height: 0;
   flex: 0 0 auto;
-  gap: 12px;
+  gap: 8px;
 }
 .compact-rankings .ranking-card {
-  min-height: 166px;
-  padding: 14px 15px 8px;
+  min-height: 0;
+  padding: 7px 10px 4px;
   border-radius: 10px;
 }
 .compact-rankings .ranking-icon {
@@ -4102,7 +4106,7 @@ body:has(.dark-app),
   letter-spacing: 0.06em;
 }
 .compact-rankings .ranking-card h3 {
-  margin: 9px 0 6px;
+  margin: 4px 0 3px;
   font:
     650 16px/1.3 "Manrope",
     "Avenir Next",
@@ -4126,8 +4130,14 @@ body:has(.dark-app),
     600 12px/1.3 "DM Mono",
     monospace;
 }
+.compact-rankings .ranking-list button {
+  padding-block: 3px;
+}
+.compact-rankings .ranking-card-foot {
+  padding-block: 4px;
+}
 .dashboard-footer {
-  min-height: 32px;
+  min-height: 24px;
   gap: 12px;
   color: #aaa7a0;
   font-size: 11px;
@@ -4137,8 +4147,8 @@ body:has(.dark-app),
   color: #d2cec5;
 }
 .dashboard-footer button {
-  min-height: 40px;
-  padding: 8px 10px;
+  min-height: 30px;
+  padding: 4px 8px;
   color: #e0b767;
   font-size: 12px;
   font-weight: 600;
@@ -4233,23 +4243,25 @@ body:has(.dark-app),
 @media (max-width: 760px) {
   .dashboard-stage {
     width: calc(100% - 32px);
-    gap: 16px;
-    padding: 24px 0 26px;
+    gap: 7px;
+    padding: 7px 0;
   }
   .dashboard-intro {
-    padding-top: 8px;
+    padding-top: 0;
   }
   .dashboard-intro h1 {
-    font-size: clamp(34px, 7vw, 44px);
-    letter-spacing: -1.4px;
+    font-size: clamp(24px, 3.8vh, 34px);
+    letter-spacing: -1px;
   }
   .dashboard-intro p {
-    font-size: 14px;
+    font-size: 11px;
+    line-height: 1.25;
   }
   .quick-rate-bar {
+    min-height: 52px;
     flex-wrap: wrap;
-    gap: 10px 12px;
-    padding: 12px;
+    gap: 5px 8px;
+    padding: 6px 8px;
   }
   .quick-rate-copy {
     flex: 1 1 125px;
@@ -4260,18 +4272,23 @@ body:has(.dark-app),
     gap: 6px;
   }
   .dark-app .quick-rate-scale button {
-    min-height: 48px;
+    min-height: 38px;
+  }
+  .rating-choice-label {
+    font-size: 9px;
   }
   .quick-see-year {
     margin-left: auto;
+    min-height: 34px;
   }
   .dark-heatmap-card {
-    min-height: 600px;
-    padding: 14px 14px 12px;
+    min-height: 0;
+    height: 100%;
+    padding: 8px 10px 6px;
   }
   .dark-map-header {
-    flex-basis: auto;
-    min-height: 42px;
+    flex-basis: 30px;
+    min-height: 30px;
   }
   .dark-map-title > div span {
     display: block;
@@ -4290,8 +4307,9 @@ body:has(.dark-app),
     font-size: 9px;
   }
   .episode-chart {
-    grid-template-rows: 26px repeat(10, minmax(32px, 1fr)) 30px;
-    gap: 4px;
+    grid-template-rows: 18px repeat(10, minmax(0, 1fr)) 20px;
+    gap: 2px;
+    padding-block: 4px 2px;
   }
   .episode-grid-row {
     grid-template-columns: 32px repeat(var(--decade-count, 10), minmax(0, 1fr));
@@ -4315,10 +4333,24 @@ body:has(.dark-app),
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .compact-rankings .ranking-card {
-    min-height: 150px;
+    min-height: 0;
+    padding: 5px 7px 3px;
+  }
+  .compact-rankings .ranking-card h3 {
+    margin: 2px 0;
+    font-size: 12px;
+  }
+  .compact-rankings .ranking-subtitle {
+    font-size: 8px;
+  }
+  .compact-rankings .ranking-list button {
+    padding-block: 2px;
   }
   .dashboard-footer {
+    min-height: 18px;
     flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 9px;
   }
   .year-panel {
     padding: 20px 22px 30px;
@@ -4326,45 +4358,48 @@ body:has(.dark-app),
 }
 @media (max-width: 540px) {
   .dashboard-stage {
-    width: calc(100% - 28px);
-    gap: 14px;
-    padding: 20px 0 22px;
+    width: calc(100% - 24px);
+    gap: 4px;
+    padding: 4px 0;
   }
   .intro-kicker {
     font-size: 10px;
   }
   .dashboard-intro h1 {
-    margin: 7px 0 6px;
-    font-size: clamp(31px, 8vw, 38px);
+    margin: 2px 0;
+    font-size: clamp(22px, 3.5vh, 30px);
   }
   .dashboard-intro p {
-    font-size: 13px;
+    font-size: 10px;
   }
   .quick-rate-bar {
     min-height: 0;
-    padding: 11px;
+    padding: 4px 6px;
+    gap: 3px 6px;
   }
   .quick-rate-copy span {
-    font-size: 10px;
-  }
-  .quick-rate-copy b {
-    font-size: 14px;
-  }
-  .dark-app .quick-rate-scale button {
-    min-height: 46px;
-    padding: 4px 2px;
-    font-size: 14px;
-  }
-  .rating-choice-label {
     font-size: 9px;
   }
+  .quick-rate-copy b {
+    font-size: 12px;
+  }
+  .dark-app .quick-rate-scale button {
+    min-height: 34px;
+    padding: 2px;
+    font-size: 12px;
+  }
+  .rating-choice-label {
+    font-size: 8px;
+  }
   .quick-see-year {
-    min-height: 40px;
-    font-size: 11px;
+    min-height: 30px;
+    padding-inline: 5px;
+    font-size: 10px;
   }
   .dark-heatmap-card {
-    min-height: 560px;
-    padding: 12px 10px 10px;
+    min-height: 0;
+    height: 100%;
+    padding: 5px 6px 4px;
   }
   .dark-map-title b {
     font-size: 12px;
@@ -4380,13 +4415,13 @@ body:has(.dark-app),
     width: 34px;
   }
   .year-window-bar {
-    gap: 4px;
-    padding-top: 10px;
+    gap: 3px;
+    padding-top: 3px;
   }
   .year-window-bar button {
-    min-height: 44px;
-    padding: 6px 3px;
-    font-size: 10px;
+    min-height: 32px;
+    padding: 3px 2px;
+    font-size: 9px;
   }
   .rating-legend {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4402,13 +4437,13 @@ body:has(.dark-app),
     font-size: 9px;
   }
   .episode-chart {
-    grid-template-rows: 24px repeat(10, minmax(28px, 1fr)) 28px;
-    gap: 3px;
-    padding-block: 9px 7px;
+    grid-template-rows: 16px repeat(10, minmax(0, 1fr)) 18px;
+    gap: 2px;
+    padding-block: 3px 2px;
   }
   .episode-grid-row {
-    grid-template-columns: 24px repeat(var(--decade-count, 10), minmax(0, 1fr));
-    gap: 3px;
+    grid-template-columns: 22px repeat(var(--decade-count, 10), minmax(0, 1fr));
+    gap: 2px;
   }
   .episode-axis-label,
   .episode-decade-heading {
@@ -4456,26 +4491,37 @@ body:has(.dark-app),
   .compact-rankings {
     gap: 8px;
   }
+  .compact-rankings {
+    gap: 4px;
+  }
   .compact-rankings .ranking-card {
-    min-height: 142px;
-    padding: 12px 10px 7px;
+    min-height: 0;
+    padding: 4px 6px 2px;
   }
   .compact-rankings .ranking-card h3 {
-    font-size: 14px;
-  }
-  .compact-rankings .ranking-subtitle {
-    font-size: 9px;
-  }
-  .compact-rankings .ranking-empty {
-    font-size: 11px;
-  }
-  .dashboard-footer {
-    gap: 6px 10px;
+    margin: 1px 0;
     font-size: 10px;
   }
+  .compact-rankings .ranking-subtitle {
+    font-size: 7px;
+  }
+  .compact-rankings .ranking-empty {
+    margin: 2px 0;
+    font-size: 9px;
+    line-height: 1.25;
+  }
+  .compact-rankings .ranking-list button {
+    padding-block: 1px;
+  }
+  .dashboard-footer {
+    min-height: 16px;
+    gap: 3px 6px;
+    font-size: 8px;
+  }
   .dashboard-footer button {
-    min-height: 38px;
-    font-size: 11px;
+    min-height: 24px;
+    padding: 2px 4px;
+    font-size: 9px;
   }
   .year-panel {
     padding: 16px 16px 24px;
@@ -4498,5 +4544,117 @@ body:has(.dark-app),
   .month-strip button {
     min-height: 44px;
     font-size: 10px;
+  }
+}
+
+/* Keep the dashboard within the viewport on shorter displays. */
+@media (max-height: 700px) {
+  .dashboard-stage {
+    gap: 4px;
+    padding-block: 4px;
+  }
+  .dashboard-intro {
+    padding-top: 0;
+  }
+  .dashboard-intro h1 {
+    margin: 2px 0;
+    font-size: clamp(22px, 3.5vh, 30px);
+  }
+  .dashboard-intro p {
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .quick-rate-bar {
+    min-height: 44px;
+    padding-block: 3px;
+  }
+  .dark-app .quick-rate-scale button {
+    min-height: 32px;
+  }
+  .dark-heatmap-card {
+    padding-block: 6px 4px;
+  }
+  .dark-map-header {
+    min-height: 28px;
+    flex-basis: 28px;
+  }
+  .year-window-bar button {
+    min-height: 30px;
+    padding-block: 3px;
+  }
+  .rating-legend {
+    gap: 3px 6px;
+    padding-block: 4px;
+  }
+  .rating-legend-item b {
+    font-size: 9px;
+  }
+  .rating-legend-item small {
+    font-size: 8px;
+  }
+  .episode-chart {
+    grid-template-rows: 16px repeat(10, minmax(0, 1fr)) 18px;
+    gap: 2px;
+    padding-block: 3px 2px;
+  }
+  .episode-year {
+    font-size: 8px;
+    line-height: 0.95;
+  }
+  .episode-score,
+  .episode-tile.too-few .episode-score {
+    font-size: 11px;
+    line-height: 0.95;
+  }
+  .dark-map-footer {
+    min-height: 18px;
+    padding-top: 3px;
+    font-size: 9px;
+    line-height: 1.2;
+  }
+  .first-rate-strip {
+    min-height: 32px;
+    padding-block: 3px;
+  }
+  .first-rate-strip button {
+    min-height: 26px;
+    padding-block: 2px;
+  }
+  .compact-rankings .ranking-card h3 {
+    margin-block: 1px;
+    font-size: 12px;
+  }
+  .compact-rankings .ranking-list button {
+    padding-block: 1px;
+  }
+  .dashboard-footer {
+    min-height: 16px;
+    font-size: 9px;
+  }
+  .dashboard-footer button {
+    min-height: 22px;
+    padding-block: 1px;
+  }
+}
+@media (max-height: 560px) {
+  .dashboard-intro p {
+    display: none;
+  }
+  .compact-rankings .ranking-list li:nth-child(n + 2) {
+    display: none;
+  }
+  .dashboard-footer .footer-divider,
+  .dashboard-footer span:nth-of-type(2) {
+    display: none;
+  }
+  .first-rate-note {
+    display: none;
+  }
+  .episode-year {
+    font-size: 7px;
+  }
+  .episode-score,
+  .episode-tile.too-few .episode-score {
+    font-size: 9px;
   }
 }
