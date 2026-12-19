@@ -17,29 +17,47 @@ declare global {
 
 export default function Turnstile({
   onToken,
+  theme = "dark",
 }: {
   onToken: (token: string) => void;
+  theme?: "light" | "dark";
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    if (!turnstileSiteKey || !container.current) return;
-    const render = () => {
-      if (!container.current || !window.turnstile) return;
-      setReady(true);
-      const id = window.turnstile.render(container.current, {
-        sitekey: turnstileSiteKey,
-        theme: "light",
-        callback: (token: string) => onToken(token),
-        "expired-callback": () => onToken(""),
-        "error-callback": () => {
-          setFailed(true);
-          onToken("");
-        },
-      });
-      container.current.dataset.widget = id;
+    const node = container.current;
+    if (!turnstileSiteKey || !node) return;
+    let widgetId: string | undefined;
+    let timeoutId: number | undefined;
+
+    const fail = () => {
+      setReady(false);
+      setFailed(true);
+      onToken("");
     };
+    const renderWidget = () => {
+      if (!node || !window.turnstile || widgetId) return;
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      try {
+        node.replaceChildren();
+        widgetId = window.turnstile.render(node, {
+          sitekey: turnstileSiteKey,
+          theme,
+          callback: (token: string) => onToken(token),
+          "expired-callback": () => onToken(""),
+          "error-callback": fail,
+        });
+        setReady(true);
+        setFailed(false);
+        node.dataset.widget = widgetId;
+      } catch {
+        fail();
+      }
+    };
+
     let script = document.querySelector<HTMLScriptElement>(
       "script[data-turnstile]",
     );
@@ -52,33 +70,56 @@ export default function Turnstile({
       script.dataset.turnstile = "true";
       document.head.append(script);
     }
-    script.addEventListener("load", render);
-    if (window.turnstile) render();
-    const node = container.current;
+    const onLoad = () => renderWidget();
+    const onError = () => fail();
+    script.addEventListener("load", onLoad);
+    script.addEventListener("error", onError);
+    if (window.turnstile) renderWidget();
+    else {
+      timeoutId = window.setTimeout(() => {
+        if (!window.turnstile) fail();
+      }, 15_000);
+    }
+
     return () => {
-      script?.removeEventListener("load", render);
-      const id = node?.dataset.widget;
-      if (id) window.turnstile?.remove(id);
+      script?.removeEventListener("load", onLoad);
+      script?.removeEventListener("error", onError);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      if (widgetId) window.turnstile?.remove(widgetId);
       onToken("");
     };
-  }, [onToken]);
+  }, [attempt, onToken, theme]);
 
-  if (!turnstileSiteKey)
+  if (!turnstileSiteKey) {
     return (
       <div className="captcha-note">
-        <ShieldCheck size={15} /> Turnstile site key needed to enable
-        submissions.
+        <ShieldCheck size={15} />
+        <span>Turnstile site key needed to enable submissions.</span>
       </div>
     );
+  }
   return (
     <div className="captcha-wrap">
       <div ref={container} className="turnstile-box" />
       {failed && (
-        <p className="captcha-note error-text">
-          Captcha did not load. Please try again.
-        </p>
+        <div className="captcha-failed">
+          <p className="captcha-note error-text">
+            Security check did not load. Check your connection and try again.
+          </p>
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={() => {
+              document.querySelector("script[data-turnstile]")?.remove();
+              setFailed(false);
+              setAttempt((value) => value + 1);
+            }}
+          >
+            Retry security check
+          </button>
+        </div>
       )}
-      {!ready && (
+      {!ready && !failed && (
         <span className="captcha-note">
           <ShieldCheck size={15} /> Loading secure check…
         </span>

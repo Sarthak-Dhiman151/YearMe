@@ -67,7 +67,7 @@ async function fingerprint(request: Request) {
   ).join("");
 }
 
-async function validateTurnstile(token: string, request: Request) {
+async function validateTurnstile(token: string) {
   const secret = Deno.env.get("TURNSTILE_SECRET_KEY");
   if (!secret)
     return { ok: false, error: "Turnstile is not configured on the server." };
@@ -99,7 +99,12 @@ async function validateTurnstile(token: string, request: Request) {
     .map((host) => host.trim().toLowerCase())
     .filter(Boolean);
   const hostname = (result.hostname ?? "").toLowerCase();
-  if (allowed.length > 0 && !allowed.includes(hostname))
+  if (allowed.length === 0)
+    return {
+      ok: false,
+      error: "Turnstile hostname allowlist is not configured on the server.",
+    };
+  if (!allowed.includes(hostname))
     return {
       ok: false,
       error: "This site is not allowed to submit from this hostname.",
@@ -157,7 +162,7 @@ export async function handle(request: Request, action: Action) {
         401,
       );
 
-    const captcha = await validateTurnstile(token, request);
+    const captcha = await validateTurnstile(token);
     if (!captcha.ok) return json({ error: captcha.error }, 403);
 
     const admin = createAdmin();
