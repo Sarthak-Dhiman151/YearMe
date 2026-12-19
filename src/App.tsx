@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
 import {
   AlertCircle,
   ArrowDownRight,
@@ -12,8 +11,10 @@ import {
   Info,
   LoaderCircle,
   MessageCircle,
+  Moon,
   Shield,
   Scale,
+  Sun,
   ThumbsUp,
   X,
 } from "lucide-react";
@@ -31,6 +32,12 @@ import {
   type YearSnapshot,
 } from "./lib/supabase";
 import eventsSeed from "./data/events.seed.json";
+import {
+  buildHeadlines,
+  getYearAtGridArrow,
+  scoreColor,
+  scoreTextColor,
+} from "./lib/year-metrics";
 
 const LAST_YEAR = 2026;
 const YEAR_WINDOWS = [
@@ -39,8 +46,6 @@ const YEAR_WINDOWS = [
   { start: 1900, end: 1999 },
   { start: 2000, end: 2026 },
 ] as const;
-const decades = Array.from({ length: 33 }, (_, index) => 1700 + index * 10);
-const lastDigits = Array.from({ length: 10 }, (_, digit) => digit);
 const monthNames = [
   "Jan",
   "Feb",
@@ -56,81 +61,19 @@ const monthNames = [
   "Dec",
 ];
 const ratingChoices = [
-  { score: 1, label: "Awful" },
-  { score: 2, label: "Rough" },
-  { score: 3, label: "Okay" },
-  { score: 4, label: "Good" },
-  { score: 5, label: "Peak" },
+  { score: 1, label: "Awful", emoji: "😞" },
+  { score: 2, label: "Rough", emoji: "🙁" },
+  { score: 3, label: "Okay", emoji: "😐" },
+  { score: 4, label: "Good", emoji: "🙂" },
+  { score: 5, label: "Peak", emoji: "😄" },
 ];
+type ExploreTab = "best" | "rough" | "divisive" | "discussed" | "about";
 type SeedEvent = {
   year: number;
   events: { month: number; title: string; source: string }[];
 };
 const eventData = (eventsSeed as { years: SeedEvent[] }).years;
 
-const ratingBands = [
-  {
-    key: "awesome",
-    label: "Awesome",
-    range: "4.5–5.0",
-    min: 4.5,
-    color: "#195640",
-    text: "#fff",
-  },
-  {
-    key: "great",
-    label: "Great",
-    range: "3.8–4.4",
-    min: 3.8,
-    color: "#83bb78",
-    text: "#17251b",
-  },
-  {
-    key: "good",
-    label: "Good",
-    range: "3.0–3.7",
-    min: 3.0,
-    color: "#ead85d",
-    text: "#242116",
-  },
-  {
-    key: "average",
-    label: "Average",
-    range: "2.3–2.9",
-    min: 2.3,
-    color: "#efa052",
-    text: "#2b2119",
-  },
-  {
-    key: "bad",
-    label: "Bad",
-    range: "1.6–2.2",
-    min: 1.6,
-    color: "#bd4147",
-    text: "#fff",
-  },
-  {
-    key: "garbage",
-    label: "Garbage",
-    range: "1.0–1.5",
-    min: 1.0,
-    color: "#613c8e",
-    text: "#fff",
-  },
-] as const;
-function ratingBand(score: number) {
-  return ratingBands.find((band) => score >= band.min) ?? ratingBands.at(-1)!;
-}
-function scoreColor(score: number | null) {
-  return score === null || !Number.isFinite(score)
-    ? "transparent"
-    : ratingBand(score).color;
-}
-function scoreTextColor(score: number | null) {
-  return score === null || !Number.isFinite(score)
-    ? "#fff"
-    : ratingBand(score).text;
-}
 function shortScore(value: number | null) {
   return value === null ? "—" : value.toFixed(1);
 }
@@ -164,58 +107,113 @@ export default function App() {
   const [quickSending, setQuickSending] = useState(false);
   const [quickError, setQuickError] = useState("");
   const [quickDone, setQuickDone] = useState(false);
+  const [exploreOpen, setExploreOpen] = useState(false);
+  const [exploreTab, setExploreTab] = useState<ExploreTab>("best");
+  const [lightTheme, setLightTheme] = useState(() => {
+    try {
+      return localStorage.getItem("yearme-theme") === "light";
+    } catch {
+      return false;
+    }
+  });
+  const [headlineIndex, setHeadlineIndex] = useState(0);
+  const [headlinePaused, setHeadlinePaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  const [hoveredTile, setHoveredTile] = useState<{
+    year: number;
+    event?: SeedEvent["events"][number];
+    average: number | null;
+    votes: number;
+    left: number;
+    top: number;
+    below: boolean;
+  } | null>(null);
   const quickAttempt = useRef(false);
-  const location = useLocation();
+  const refreshInFlight = useRef<Promise<void> | null>(null);
 
-  useEffect(() => {
-    const target = location.pathname.slice(1);
-    if (!target || target === "/") return;
-    window.requestAnimationFrame(() =>
-      document.getElementById(target)?.scrollIntoView({ behavior: "smooth" }),
-    );
-  }, [location.pathname]);
-
-  const refresh = useCallback(async () => {
+  const refresh = useCallback((): Promise<void> => {
     if (!supabase) {
       setOverviewLoading(false);
-      return;
+      return Promise.resolve();
     }
-    try {
-      const rows = await readOverview();
-      setOverview(rows);
-      setLoadError("");
-    } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "Could not load year data.",
-      );
-    } finally {
-      setOverviewLoading(false);
-    }
+    if (refreshInFlight.current) return refreshInFlight.current;
+    setOverviewLoading(true);
+    const request = Promise.resolve().then(async () => {
+      try {
+        const rows = await readOverview();
+        setOverview(rows);
+        setLoadError("");
+      } catch (error) {
+        setLoadError(
+          error instanceof Error ? error.message : "Could not load year data.",
+        );
+      } finally {
+        setOverviewLoading(false);
+        refreshInFlight.current = null;
+      }
+    });
+    refreshInFlight.current = request;
+    return request;
   }, []);
 
   useEffect(() => {
-    let alive = true;
+    let active = true;
     if (!supabase) {
       setOverviewLoading(false);
       return;
     }
     ensureAnonymousSession()
       .then(() => {
-        if (!alive) return;
+        if (!active) return;
         setSessionReady(true);
         void refresh();
       })
       .catch((error: unknown) => {
-        if (!alive) return;
+        if (!active) return;
         setLoadError(
           error instanceof Error
             ? error.message
-            : "Could not connect to Supabase.",
+            : "Could not connect to the community service.",
         );
         setOverviewLoading(false);
       });
     return () => {
-      alive = false;
+      active = false;
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(preference.matches);
+    update();
+    preference.addEventListener("change", update);
+    return () => preference.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("yearme-theme", lightTheme ? "light" : "dark");
+    } catch {
+      // The theme still works for the current visit when storage is unavailable.
+    }
+  }, [lightTheme]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, 60_000);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onVisible);
     };
   }, [refresh]);
 
@@ -224,128 +222,106 @@ export default function App() {
     [overview],
   );
   const selectedWindow =
-    YEAR_WINDOWS.find((window) => window.start === windowStart) ??
+    YEAR_WINDOWS.find((range) => range.start === windowStart) ??
     YEAR_WINDOWS.at(-1)!;
-  const firstVisibleDecade = Math.floor(selectedWindow.start / 10) * 10;
-  // Keep every range on the same ten-decade chart; the latest range leaves
-  // future years blank rather than compressing the years that have occurred.
   const visibleDecades = Array.from(
     { length: 10 },
-    (_, index) => firstVisibleDecade + index * 10,
+    (_, index) => selectedWindow.start + index * 10,
   );
-  const initialFocusYear =
+  const firstFocusYear =
     focusedGridYear >= selectedWindow.start &&
     focusedGridYear <= selectedWindow.end
       ? focusedGridYear
       : selectedWindow.start;
+
   const moveGridFocus = (
     year: number,
     key: string,
     event: React.KeyboardEvent<HTMLButtonElement>,
   ) => {
-    const column = visibleDecades.indexOf(Math.floor(year / 10) * 10);
-    const digit = year % 10;
-    let target: number | undefined;
-    if (key === "ArrowLeft" || key === "ArrowRight") {
-      const delta = key === "ArrowRight" ? 1 : -1;
-      for (
-        let nextColumn = column + delta;
-        nextColumn >= 0 && nextColumn < visibleDecades.length;
-        nextColumn += delta
-      ) {
-        const candidate = visibleDecades[nextColumn] + digit;
-        if (
-          candidate >= selectedWindow.start &&
-          candidate <= selectedWindow.end
-        ) {
-          target = candidate;
-          break;
-        }
-      }
-    } else if (key === "ArrowUp" || key === "ArrowDown") {
-      const delta = key === "ArrowDown" ? 1 : -1;
-      for (
-        let nextDigit = digit + delta;
-        nextDigit >= 0 && nextDigit <= 9;
-        nextDigit += delta
-      ) {
-        const candidate = visibleDecades[column] + nextDigit;
-        if (
-          candidate >= selectedWindow.start &&
-          candidate <= selectedWindow.end
-        ) {
-          target = candidate;
-          break;
-        }
-      }
-    }
-    if (target === undefined) return;
+    const target = getYearAtGridArrow(
+      year,
+      key,
+      visibleDecades,
+      selectedWindow.start,
+      selectedWindow.end,
+    );
+    if (target === null) return;
     event.preventDefault();
     setFocusedGridYear(target);
-    requestAnimationFrame(() => gridTileRefs.current.get(target!)?.focus());
+    requestAnimationFrame(() => gridTileRefs.current.get(target)?.focus());
   };
-  const decadeAverages = useMemo(
-    () =>
-      new Map(
-        decades.map((decade) => {
-          const rows = overview.filter(
-            (item) => item.year >= decade && item.year < decade + 10,
-          );
-          const votes = rows.reduce(
-            (total, item) => total + (item.vote_count ?? 0),
-            0,
-          );
-          const scoreTotal = rows.reduce(
-            (total, item) => total + Number(item.score_sum ?? 0),
-            0,
-          );
-          return [
-            decade,
-            {
-              votes,
-              average: votes
-                ? Math.round((scoreTotal / votes) * 10) / 10
-                : null,
-            },
-          ] as const;
-        }),
-      ),
-    [overview],
-  );
-  const hasCommunityData = useMemo(
-    () =>
-      overview.some(
-        (row) => (row.vote_count ?? 0) > 0 || row.comment_count > 0,
-      ),
-    [overview],
-  );
+
   const ranked = useMemo(() => {
     const scored = overview.filter(
-      (item) =>
-        item.avg_score !== null &&
-        item.vote_count !== null &&
-        item.vote_count >= 5,
+      (item) => item.avg_score !== null && (item.vote_count ?? 0) >= 5,
     );
     const best = [...scored]
-      .sort((a, b) => (b.avg_score ?? 0) - (a.avg_score ?? 0))
+      .sort(
+        (a, b) =>
+          (b.avg_score ?? -Infinity) - (a.avg_score ?? -Infinity) ||
+          (b.vote_count ?? 0) - (a.vote_count ?? 0) ||
+          a.year - b.year,
+      )
       .slice(0, 3);
     const worst = [...scored]
-      .sort((a, b) => (a.avg_score ?? 11) - (b.avg_score ?? 11))
+      .sort(
+        (a, b) =>
+          (a.avg_score ?? Infinity) - (b.avg_score ?? Infinity) ||
+          (b.vote_count ?? 0) - (a.vote_count ?? 0) ||
+          a.year - b.year,
+      )
       .slice(0, 3);
     const divisive = [...scored]
       .filter((item) => item.divisiveness !== null)
-      .sort((a, b) => (b.divisiveness ?? 0) - (a.divisiveness ?? 0))
+      .sort(
+        (a, b) =>
+          (b.divisiveness ?? -Infinity) - (a.divisiveness ?? -Infinity) ||
+          (b.vote_count ?? 0) - (a.vote_count ?? 0) ||
+          a.year - b.year,
+      )
       .slice(0, 3);
     const discussed = [...overview]
       .filter((item) => item.comment_count > 0)
-      .sort((a, b) => b.comment_count - a.comment_count)
+      .sort(
+        (a, b) =>
+          b.comment_count - a.comment_count ||
+          (b.vote_count ?? 0) - (a.vote_count ?? 0) ||
+          a.year - b.year,
+      )
       .slice(0, 3);
     return { best, worst, divisive, discussed };
   }, [overview]);
-
-  const hasVisibleRankings = Object.values(ranked).some(
-    (items) => items.length > 0,
+  const headlines = useMemo(
+    () => buildHeadlines(overview, LAST_YEAR),
+    [overview],
   );
+  const qualifyingVotesExist = ranked.best.length > 0;
+  const activeHeadline =
+    qualifyingVotesExist && headlines.length > 0
+      ? headlines[headlineIndex % headlines.length]
+      : null;
+
+  useEffect(() => {
+    if (
+      reducedMotion ||
+      headlinePaused ||
+      headlines.length < 2 ||
+      !qualifyingVotesExist
+    )
+      return;
+    const timer = window.setInterval(
+      () => setHeadlineIndex((index) => (index + 1) % headlines.length),
+      4000,
+    );
+    return () => window.clearInterval(timer);
+  }, [headlines.length, headlinePaused, qualifyingVotesExist, reducedMotion]);
+  useEffect(() => {
+    setHeadlineIndex((index) =>
+      headlines.length ? index % headlines.length : 0,
+    );
+  }, [headlines.length]);
+
   const onQuickToken = useCallback((value: string) => setQuickToken(value), []);
   const submitQuick = useCallback(async () => {
     if (
@@ -368,32 +344,24 @@ export default function App() {
       setQuickDone(true);
       setQuickScore(null);
       setQuickToken("");
-      setQuickCaptcha((n) => n + 1);
+      setQuickCaptcha((value) => value + 1);
       await refresh();
     } catch (error) {
       setQuickError(
         error instanceof Error
           ? error.message
-          : "Your vote could not be sent. Please try again.",
+          : "Your rating could not be sent. Please try again.",
       );
       setQuickToken("");
-      setQuickCaptcha((n) => n + 1);
+      setQuickCaptcha((value) => value + 1);
     } finally {
       quickAttempt.current = false;
       setQuickSending(false);
     }
   }, [quickScore, quickToken, refresh, sessionReady]);
-
   useEffect(() => {
-    if (
-      quickScore &&
-      quickToken &&
-      sessionReady &&
-      !quickDone &&
-      !quickSending
-    ) {
+    if (quickScore && quickToken && sessionReady && !quickDone && !quickSending)
       void submitQuick();
-    }
   }, [
     quickDone,
     quickScore,
@@ -403,378 +371,413 @@ export default function App() {
     submitQuick,
   ]);
 
+  const showTileTooltip = (
+    year: number,
+    event: SeedEvent["events"][number] | undefined,
+    average: number | null,
+    votes: number,
+    tile: HTMLButtonElement,
+  ) => {
+    const rect = tile.getBoundingClientRect();
+    const width = Math.min(320, window.innerWidth - 24);
+    const left = Math.max(
+      12,
+      Math.min(
+        window.innerWidth - width - 12,
+        rect.left + rect.width / 2 - width / 2,
+      ),
+    );
+    const below = rect.top < 150;
+    setHoveredTile({
+      year,
+      event,
+      average,
+      votes,
+      left,
+      top: below ? rect.bottom + 8 : rect.top - 8,
+      below,
+    });
+  };
+  const openYear = (year: number) => {
+    const range = YEAR_WINDOWS.find(
+      (candidate) => year >= candidate.start && year <= candidate.end,
+    );
+    if (range) setWindowStart(range.start);
+    setHoveredTile(null);
+    setSelectedYear(year);
+  };
+  const toggleHeadlinePause = () => setHeadlinePaused((paused) => !paused);
+  const footerActions = (
+    <div className="footer-actions">
+      {!isSupabaseConfigured && (
+        <span className="connection-status">
+          <i /> Preview · voting offline
+        </span>
+      )}
+      {loadError && (
+        <button
+          className="footer-action"
+          type="button"
+          onClick={() => void refresh()}
+          aria-label="Retry loading community data"
+        >
+          <AlertCircle size={14} /> Retry
+        </button>
+      )}
+      <button
+        className="footer-action"
+        type="button"
+        onClick={() => {
+          setExploreTab("best");
+          setExploreOpen(true);
+        }}
+      >
+        <MessageCircle size={14} /> Explore
+      </button>
+      <button
+        className="theme-toggle"
+        type="button"
+        onClick={() => setLightTheme((value) => !value)}
+        aria-label={`Switch to ${lightTheme ? "dark" : "light"} theme`}
+        aria-pressed={lightTheme}
+        title={`Switch to ${lightTheme ? "dark" : "light"} theme`}
+      >
+        {lightTheme ? <Moon size={15} /> : <Sun size={15} />}
+      </button>
+    </div>
+  );
+
   return (
-    <div className="app-shell dark-app">
-      <main id="home" className="dashboard-stage">
-        {!isSupabaseConfigured && (
-          <div className="connection-pill">
-            <span /> PREVIEW MODE · COMMUNITY DATA NOT CONNECTED
-          </div>
-        )}
-        {loadError && isSupabaseConfigured && (
-          <button
-            className="connection-pill connection-error"
-            onClick={() => {
-              setOverviewLoading(true);
-              void refresh();
-            }}
-          >
-            <AlertCircle size={13} /> Couldn’t load community data · Retry
-          </button>
-        )}
-
-        <section className="dashboard-intro">
-          <div className="intro-kicker">Years from 1700</div>
-          <h1>Was it a good year?</h1>
-          <p>Rate a year, add a memory, and compare real community votes.</p>
-        </section>
-
-        <section className="quick-rate-bar" aria-label="Quick rating for 2026">
-          <div className="quick-rate-copy">
-            <span>Rate 2026</span>
-            <b>
-              {quickDone || byYear.get(LAST_YEAR)?.voted
-                ? "2026 rated"
-                : "How’s 2026?"}
-            </b>
-          </div>
-          {quickDone || byYear.get(LAST_YEAR)?.voted ? (
-            <div className="quick-complete">
-              <Check size={15} /> Your voice is in
+    <div className={`app-shell dark-app${lightTheme ? " light-theme" : ""}`}>
+      <main className="dashboard-stage">
+        <section
+          className="hero-row"
+          aria-label="YearMe community highlights and 2026 rating"
+        >
+          <div className="dashboard-intro">
+            <div className="intro-kicker">REAL PEOPLE · 1700–2026</div>
+            <div className="headline-layout">
+              <h1 className="rotating-headline">
+                <button
+                  className="headline-button"
+                  type="button"
+                  onClick={() => openYear(activeHeadline?.year ?? LAST_YEAR)}
+                  aria-label={
+                    activeHeadline
+                      ? `Open ${activeHeadline.year}: ${activeHeadline.title}`
+                      : "Rate 2026 to help find the peak year"
+                  }
+                >
+                  <span
+                    className="headline-title"
+                    key={activeHeadline?.id ?? "empty-headline"}
+                  >
+                    {activeHeadline?.title ??
+                      (loadError
+                        ? "Community scores unavailable"
+                        : overviewLoading
+                          ? "Finding the year's story…"
+                          : "Which year was Peak?")}
+                  </span>
+                  <span className="headline-detail">
+                    {activeHeadline?.detail ??
+                      (loadError
+                        ? "Could not verify live scores · retry when your connection is restored"
+                        : overviewLoading
+                          ? "Checking real community votes…"
+                          : !isSupabaseConfigured
+                            ? "Preview only · connect the community service to start voting"
+                            : "No qualifying scores yet · rate 2026 to start the story")}
+                  </span>
+                </button>
+              </h1>
+              {headlines.length > 1 && !reducedMotion && (
+                <button
+                  className="headline-pause"
+                  type="button"
+                  onClick={toggleHeadlinePause}
+                  aria-label={
+                    headlinePaused
+                      ? "Resume headline rotation"
+                      : "Pause headline rotation"
+                  }
+                  title={headlinePaused ? "Resume rotation" : "Pause rotation"}
+                >
+                  {headlinePaused ? "Resume" : "Pause"}
+                </button>
+              )}
             </div>
-          ) : (
-            <>
+          </div>
+          <section
+            className="quick-rate-bar"
+            aria-label="Quick rating for 2026"
+          >
+            <div className="quick-rate-copy">
+              <span>2026</span>
+              <b>
+                {quickDone || byYear.get(LAST_YEAR)?.voted
+                  ? "Your rating is in"
+                  : "Your take"}
+              </b>
+            </div>
+            {quickDone || byYear.get(LAST_YEAR)?.voted ? (
+              <div className="quick-complete">
+                <Check size={15} /> Recorded
+              </div>
+            ) : (
               <div
                 className="quick-rate-scale"
                 role="group"
                 aria-label="Rate 2026 from one to five"
               >
-                {ratingChoices.map(({ score, label }) => (
+                {ratingChoices.map(({ score, label, emoji }) => (
                   <button
                     key={score}
+                    type="button"
                     className={quickScore === score ? "selected" : ""}
                     onClick={() => {
                       setQuickScore(score);
                       setQuickError("");
                     }}
                     aria-pressed={quickScore === score}
+                    aria-label={`${score} of 5, ${label}`}
                     title={`${score} of 5 — ${label}`}
                   >
-                    <span className="rating-choice-label">
-                      {score} · {label}
+                    <span aria-hidden="true" className="quick-rating-emoji">
+                      {emoji}
                     </span>
+                    <span className="quick-rating-number">{score}</span>
                   </button>
                 ))}
               </div>
-              <div className="quick-rate-endpoints">
-                <span>ROUGH</span>
-                <span>PEAK</span>
-              </div>
-              {quickScore !== null && (
-                <div className="quick-submit-area dark-submit-popover">
-                  {!isSupabaseConfigured && (
+            )}
+            {quickScore !== null &&
+              !quickDone &&
+              !byYear.get(LAST_YEAR)?.voted && (
+                <div className="quick-submit-area">
+                  {!isSupabaseConfigured ? (
                     <div className="inline-notice">
-                      <Info size={14} /> Supabase + Turnstile setup is needed to
-                      save ratings.
+                      <Info size={14} /> Supabase and Turnstile are needed to
+                      save votes.
                     </div>
-                  )}
-                  {isSupabaseConfigured && (
+                  ) : (
                     <>
-                      <Turnstile key={quickCaptcha} onToken={onQuickToken} />
+                      <Turnstile
+                        key={quickCaptcha}
+                        onToken={onQuickToken}
+                        theme={lightTheme ? "light" : "dark"}
+                      />
                       <p className="quick-submit-hint">
-                        Verify once and your {quickScore}/5 rating sends
-                        automatically.
+                        Complete the check to submit {quickScore}/5.
                       </p>
                     </>
                   )}
                   {quickSending && (
                     <p className="quick-submit-hint">
-                      <LoaderCircle className="spin" size={13} /> Sending your
-                      rating…
+                      <LoaderCircle size={13} className="spin" /> Saving vote…
                     </p>
                   )}
                   {quickError && <p className="error-text">{quickError}</p>}
                 </div>
               )}
-            </>
-          )}
-          <button
-            className="quick-see-year"
-            onClick={() => setSelectedYear(2026)}
-          >
-            Explore 2026
-          </button>
+          </section>
         </section>
 
-        <section
-          className="dark-heatmap-card"
-          id="years"
-          aria-label="Year ratings by decade and final digit"
-        >
-          <div
-            className="year-window-bar"
-            role="group"
-            aria-label="Choose a year range"
+        <section className="heatmap-panel" aria-label="Year ratings heatmap">
+          <nav
+            className="year-window-tabs"
+            aria-label="Choose a 100-year range"
           >
             {YEAR_WINDOWS.map((window) => (
               <button
                 key={window.start}
                 type="button"
-                className={windowStart === window.start ? "is-selected" : ""}
+                className={windowStart === window.start ? "is-active" : ""}
                 aria-pressed={windowStart === window.start}
-                onClick={() => setWindowStart(window.start)}
+                onClick={() => {
+                  setWindowStart(window.start);
+                  setHoveredTile(null);
+                }}
               >
                 {window.start}–{window.end}
               </button>
             ))}
-          </div>
-          <div className="rating-legend" aria-label="Year rating colors">
-            {ratingBands.map((band) => (
-              <span className="rating-legend-item" key={band.key}>
-                <i className={`rating-swatch rating-${band.key}`} />
-                <b>{band.label}</b>
-                <small>{band.range}</small>
-              </span>
-            ))}
-          </div>
+          </nav>
           <div
-            className="episode-chart"
-            style={
-              { "--decade-count": visibleDecades.length } as React.CSSProperties
-            }
+            className="year-grid"
             role="grid"
-            aria-label={`Year ratings ${selectedWindow.start} to ${selectedWindow.end}, arranged by decade and final digit`}
+            aria-label={`Year ratings from ${selectedWindow.start} to ${selectedWindow.end}`}
           >
-            <div className="episode-grid-row episode-grid-header" role="row">
-              <span className="episode-axis-label" role="columnheader">
-                Digit
-              </span>
-              {visibleDecades.map((decade) => (
-                <span
-                  key={decade}
-                  className="episode-decade-heading"
-                  role="columnheader"
-                  aria-hidden={decade > selectedWindow.end}
-                >
-                  {decade <= selectedWindow.end ? `${decade}s` : ""}
-                </span>
-              ))}
-            </div>
-            {lastDigits.map((digit) => (
-              <div className="episode-grid-row" role="row" key={digit}>
-                <span className="episode-axis-spacer" aria-hidden="true" />
+            {Array.from({ length: 10 }, (_, digit) => (
+              <div className="year-grid-row" role="row" key={digit}>
                 {visibleDecades.map((decade) => {
                   const year = decade + digit;
                   if (year < selectedWindow.start || year > selectedWindow.end)
                     return (
                       <span
-                        className="episode-blank"
+                        className="year-grid-blank"
                         role="gridcell"
                         aria-hidden="true"
                         key={decade}
                       />
                     );
-                  const rowData = byYear.get(year);
-                  const votes = rowData?.vote_count ?? 0;
-                  const average =
-                    votes >= 5 ? (rowData?.avg_score ?? null) : null;
-                  const ratedByMe = Boolean(rowData?.voted);
-                  const band = average === null ? null : ratingBand(average);
+                  const row = byYear.get(year);
+                  const votes = row?.vote_count ?? 0;
+                  const average = votes >= 5 ? (row?.avg_score ?? null) : null;
+                  const rated = Boolean(row?.voted);
                   const event = eventData.find((item) => item.year === year)
                     ?.events[0];
+                  const tileColor = scoreColor(average);
                   return (
                     <button
-                      type="button"
-                      role="gridcell"
-                      key={decade}
-                      tabIndex={initialFocusYear === year ? 0 : -1}
+                      key={year}
                       ref={(node) => {
                         if (node) gridTileRefs.current.set(year, node);
                         else gridTileRefs.current.delete(year);
                       }}
-                      onFocus={() => setFocusedGridYear(year)}
-                      onKeyDown={(event) =>
-                        moveGridFocus(year, event.key, event)
-                      }
-                      className={`episode-tile ${average === null ? "too-few" : `rating-${band?.key}`} ${ratedByMe ? "is-rated" : ""} ${year === LAST_YEAR ? "is-current" : ""} ${decade === visibleDecades[0] ? "at-first-decade" : ""} ${decade === visibleDecades.at(-1) ? "at-last-decade" : ""}`}
+                      type="button"
+                      role="gridcell"
+                      tabIndex={firstFocusYear === year ? 0 : -1}
+                      className={`year-tile${average === null ? " is-unrated" : ""}${rated ? " is-rated" : ""}${year === LAST_YEAR ? " is-current" : ""}${year === ranked.best[0]?.year ? " is-top-rated" : ""}${year === selectedYear ? " is-selected" : ""}`}
                       style={
                         average === null
                           ? undefined
                           : {
-                              backgroundColor: scoreColor(average),
+                              backgroundColor: tileColor ?? undefined,
                               color: scoreTextColor(average),
                             }
                       }
-                      onClick={() => setSelectedYear(year)}
-                      aria-label={`${year}${average === null ? `, ${votes} votes, fewer than five so no average shown` : `, average ${average.toFixed(1)} out of 5`}${ratedByMe ? ", you rated this year" : ""}`}
+                      onFocus={(focusEvent) => {
+                        setFocusedGridYear(year);
+                        showTileTooltip(
+                          year,
+                          event,
+                          average,
+                          votes,
+                          focusEvent.currentTarget,
+                        );
+                      }}
+                      onBlur={() => setHoveredTile(null)}
+                      onPointerEnter={(pointerEvent) => {
+                        if (pointerEvent.pointerType !== "touch")
+                          showTileTooltip(
+                            year,
+                            event,
+                            average,
+                            votes,
+                            pointerEvent.currentTarget,
+                          );
+                      }}
+                      onPointerLeave={() => setHoveredTile(null)}
+                      onKeyDown={(keyEvent) =>
+                        moveGridFocus(year, keyEvent.key, keyEvent)
+                      }
+                      onClick={() => openYear(year)}
+                      aria-label={`${year}${average === null ? `, ${votes} votes, average hidden until five votes` : `, average ${average.toFixed(1)} out of 5`}${rated ? ", you rated this year" : ""}${event ? `, event: ${event.title}` : ""}`}
+                      aria-describedby={
+                        hoveredTile?.year === year ? "year-tooltip" : undefined
+                      }
                     >
-                      <span className="episode-year">{year}</span>
-                      <span className="episode-score">
+                      <span className="tile-year">{year}</span>
+                      <span className="tile-score" aria-hidden="true">
                         {average === null ? "?" : average.toFixed(1)}
                       </span>
-                      {ratedByMe && (
+                      {rated && (
                         <Check
-                          className="episode-rated-mark"
-                          size={8}
+                          className="tile-rated-check"
+                          size={12}
                           aria-label="You rated this year"
                         />
                       )}
-                      <span className="tile-tooltip" role="tooltip">
-                        <b>{year}</b>
-                        <span>
-                          {event ? event.title : "No verified event added yet."}
-                        </span>
-                      </span>
                     </button>
                   );
                 })}
               </div>
             ))}
-            <div className="episode-grid-row episode-average-row" role="row">
-              <span className="episode-average-label" role="rowheader">
-                AVG
-              </span>
-              {visibleDecades.map((decade) => {
-                if (decade > selectedWindow.end) {
-                  return (
-                    <span
-                      key={decade}
-                      className="episode-blank"
-                      role="gridcell"
-                      aria-hidden="true"
-                    />
-                  );
-                }
-                const decadeAverage =
-                  decadeAverages.get(decade)?.average ?? null;
-                return (
-                  <span
-                    key={decade}
-                    role="gridcell"
-                    className={`episode-average-score ${decadeAverage === null ? "is-empty" : `rating-${ratingBand(decadeAverage).key}`}`}
-                    style={
-                      decadeAverage === null
-                        ? undefined
-                        : {
-                            backgroundColor: scoreColor(decadeAverage),
-                            color: scoreTextColor(decadeAverage),
-                          }
-                    }
-                    title={
-                      decadeAverage === null
-                        ? "No votes in this decade"
-                        : `Decade average ${decadeAverage.toFixed(1)} from real votes`
-                    }
-                  >
-                    {decadeAverage === null ? "—" : decadeAverage.toFixed(1)}
-                  </span>
-                );
-              })}
-            </div>
           </div>
-          <div className="dark-map-footer">
-            <span>
-              ? means fewer than 5 votes · outlines mark your ratings or 2026
-            </span>
-            <span>
-              {overviewLoading ? (
-                <>
-                  <LoaderCircle size={12} className="spin" /> Checking ratings…
-                </>
-              ) : (
-                "Cell scores need 5 votes · decade averages use every real vote"
-              )}
-            </span>
+          <div
+            className="heatmap-legend"
+            aria-label="Continuous average score color scale"
+          >
+            <span>Hard year</span>
+            <i aria-hidden="true" />
+            <span>Good year</span>
+            <span className="legend-threshold">? fewer than 5 votes</span>
           </div>
         </section>
 
-        {!hasVisibleRankings ? (
-          <section
-            className="first-rate-strip"
-            id="rankings"
-            aria-label="Be the first to rate a year"
-          >
-            {overviewLoading ? (
-              <>
-                <LoaderCircle size={14} className="spin" /> Checking the
-                community…
-              </>
-            ) : (
-              <>
-                <b>
-                  {hasCommunityData
-                    ? "Rate a year to unlock rankings"
-                    : "Be the first to rate"}
-                </b>
-                <button onClick={() => setSelectedYear(1947)}>1947</button>
-                <span className="first-rate-separator">,</span>
-                <button onClick={() => setSelectedYear(1991)}>1991</button>
-                <span className="first-rate-separator">or</span>
-                <button onClick={() => setSelectedYear(2020)}>2020</button>
-                <span className="first-rate-note">pick one to start</span>
-              </>
-            )}
-          </section>
-        ) : (
-          <section
-            className="ranking-grid compact-rankings"
-            id="rankings"
-            aria-label="Community year rankings"
-          >
-            <RankingCard
-              title="Best years"
-              subtitle="TOP RATED"
-              icon={<ArrowUpRight size={15} />}
-              className="best"
-              rows={ranked.best}
-              empty={overviewLoading ? "Checking…" : "Waiting for enough votes"}
-              onOpen={setSelectedYear}
-            />
-            <RankingCard
-              title="Rough years"
-              subtitle="LOWEST SCORES"
-              icon={<ArrowDownRight size={15} />}
-              className="worst"
-              rows={ranked.worst}
-              empty={overviewLoading ? "Checking…" : "No scores yet"}
-              onOpen={setSelectedYear}
-            />
-            <RankingCard
-              title="Most divisive"
-              subtitle="LOVE / HATE"
-              icon={<Scale size={15} />}
-              className="divisive"
-              rows={ranked.divisive}
-              empty={overviewLoading ? "Checking…" : "Still finding the split"}
-              onOpen={setSelectedYear}
-            />
-            <RankingCard
-              title="Most discussed"
-              subtitle="COMMUNITY"
-              icon={<MessageCircle size={15} />}
-              className="discussed"
-              rows={ranked.discussed}
-              empty={overviewLoading ? "Checking…" : "No notes yet"}
-              onOpen={setSelectedYear}
-              discussion
-            />
-          </section>
-        )}
-        <footer className="dashboard-footer" id="about">
-          <span>
-            <Shield size={13} /> Anonymous by design
+        <footer className="dashboard-footer">
+          <span className="footer-principle">
+            <Shield size={13} /> Anonymous · real votes only
           </span>
-          <span className="footer-divider">·</span>
-          <span>Real voices only. No invented ratings or events.</span>
-          <button id="community" onClick={() => setSelectedYear(2026)}>
-            Add your voice
-          </button>
+          <span className="footer-data-note">
+            {overviewLoading
+              ? "Updating community data…"
+              : loadError
+                ? "Community data temporarily unavailable"
+                : "Averages appear after 5 votes"}
+          </span>
+          {footerActions}
         </footer>
       </main>
 
+      {hoveredTile && (
+        <div
+          id="year-tooltip"
+          className={`year-tooltip${hoveredTile.below ? " is-below" : ""}`}
+          role="tooltip"
+          style={{ left: hoveredTile.left, top: hoveredTile.top }}
+        >
+          <div className="tooltip-head">
+            <span>{hoveredTile.year} · YEAR SPOTLIGHT</span>
+            <b>
+              {hoveredTile.average !== null
+                ? `${hoveredTile.average.toFixed(1)} / 5`
+                : hoveredTile.votes > 0
+                  ? `Hidden · ${hoveredTile.votes} votes`
+                  : "Unrated"}
+            </b>
+          </div>
+          {hoveredTile.event ? (
+            <p>{hoveredTile.event.title}</p>
+          ) : (
+            <p>
+              {hoveredTile.average !== null
+                ? "Community score is based on real votes."
+                : "The average stays hidden until this year has five votes."}
+            </p>
+          )}
+          {hoveredTile.event && (
+            <a
+              href={hoveredTile.event.source}
+              target="_blank"
+              rel="noreferrer"
+              onPointerDown={(event) => event.preventDefault()}
+            >
+              Read source <ChevronRight size={12} />
+            </a>
+          )}
+        </div>
+      )}
+
+      {exploreOpen && (
+        <ExploreModal
+          tab={exploreTab}
+          onTab={setExploreTab}
+          onClose={() => setExploreOpen(false)}
+          ranked={ranked}
+          loading={overviewLoading}
+          onOpenYear={(year) => {
+            setExploreOpen(false);
+            openYear(year);
+          }}
+        />
+      )}
       {selectedYear !== null && (
         <YearPanel
+          key={selectedYear}
           year={selectedYear}
+          theme={lightTheme ? "light" : "dark"}
           overview={byYear.get(selectedYear)}
           onClose={() => setSelectedYear(null)}
           onChanged={refresh}
@@ -844,13 +847,259 @@ function RankingCard({
   );
 }
 
+type ExploreModalProps = {
+  tab: ExploreTab;
+  onTab: (tab: ExploreTab) => void;
+  onClose: () => void;
+  ranked: {
+    best: YearOverview[];
+    worst: YearOverview[];
+    divisive: YearOverview[];
+    discussed: YearOverview[];
+  };
+  loading: boolean;
+  onOpenYear: (year: number) => void;
+};
+
+function ExploreModal({
+  tab,
+  onTab,
+  onClose,
+  ranked,
+  loading,
+  onOpenYear,
+}: ExploreModalProps) {
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const closeHandler = useRef(onClose);
+  closeHandler.current = onClose;
+  const tabs: { id: ExploreTab; label: string }[] = [
+    { id: "best", label: "Best years" },
+    { id: "rough", label: "Rough years" },
+    { id: "divisive", label: "Most divisive" },
+    { id: "discussed", label: "Most discussed" },
+    { id: "about", label: "About" },
+  ];
+
+  useEffect(() => {
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    requestAnimationFrame(() => closeRef.current?.focus());
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeHandler.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((node) => node.getClientRects().length > 0);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable.at(-1)!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.body.classList.add("dialog-open");
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.classList.remove("dialog-open");
+      opener?.focus();
+    };
+  }, []);
+
+  const listConfig: Record<
+    Exclude<ExploreTab, "about">,
+    {
+      title: string;
+      subtitle: string;
+      icon: React.ReactNode;
+      className: string;
+      rows: YearOverview[];
+      empty: string;
+      discussion?: boolean;
+    }
+  > = {
+    best: {
+      title: "Best years",
+      subtitle: "HIGHEST AVERAGE · 5+ VOTES",
+      icon: <ArrowUpRight size={16} />,
+      className: "best",
+      rows: ranked.best,
+      empty: "No years have five votes yet.",
+    },
+    rough: {
+      title: "Rough years",
+      subtitle: "LOWEST AVERAGE · 5+ VOTES",
+      icon: <ArrowDownRight size={16} />,
+      className: "worst",
+      rows: ranked.worst,
+      empty: "No years have five votes yet.",
+    },
+    divisive: {
+      title: "Most divisive",
+      subtitle: "HIGHEST SCORE SPREAD",
+      icon: <Scale size={16} />,
+      className: "divisive",
+      rows: ranked.divisive,
+      empty: "A year needs five votes before its score spread is shown.",
+    },
+    discussed: {
+      title: "Most discussed",
+      subtitle: "COMMUNITY NOTES",
+      icon: <MessageCircle size={16} />,
+      className: "discussed",
+      rows: ranked.discussed,
+      empty: "No community notes have been shared yet.",
+      discussion: true,
+    },
+  };
+  const config = tab === "about" ? null : listConfig[tab];
+
+  return (
+    <div
+      className="dialog-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="explore-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="explore-title"
+        ref={dialogRef}
+      >
+        <header className="explore-modal-header">
+          <div>
+            <span className="modal-kicker">YEARME COMMUNITY</span>
+            <h2 id="explore-title">Explore the years</h2>
+          </div>
+          <button
+            ref={closeRef}
+            className="modal-close"
+            type="button"
+            onClick={onClose}
+            aria-label="Close Explore"
+          >
+            <X size={18} />
+          </button>
+        </header>
+        <div
+          className="explore-tabs"
+          role="tablist"
+          aria-label="Community views"
+        >
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              id={`explore-tab-${item.id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              aria-controls="explore-panel"
+              tabIndex={tab === item.id ? 0 : -1}
+              className={tab === item.id ? "is-active" : ""}
+              onClick={() => onTab(item.id)}
+              onKeyDown={(event) => {
+                if (
+                  !["ArrowLeft", "ArrowRight", "Home", "End"].includes(
+                    event.key,
+                  )
+                )
+                  return;
+                event.preventDefault();
+                const index = tabs.findIndex(
+                  (candidate) => candidate.id === tab,
+                );
+                const next =
+                  event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? tabs.length - 1
+                      : (index +
+                          (event.key === "ArrowRight" ? 1 : -1) +
+                          tabs.length) %
+                        tabs.length;
+                onTab(tabs[next].id);
+                requestAnimationFrame(() =>
+                  document
+                    .getElementById(`explore-tab-${tabs[next].id}`)
+                    ?.focus(),
+                );
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div
+          className="explore-tab-panel"
+          id="explore-panel"
+          role="tabpanel"
+          aria-labelledby={`explore-tab-${tab}`}
+        >
+          {config ? (
+            <RankingCard
+              title={config.title}
+              subtitle={config.subtitle}
+              icon={config.icon}
+              className={config.className}
+              rows={config.rows}
+              empty={
+                loading ? "Loading verified community data…" : config.empty
+              }
+              onOpen={onOpenYear}
+              discussion={config.discussion}
+            />
+          ) : (
+            <div className="about-content">
+              <h3>A yearbook written by the people who lived it.</h3>
+              <p>
+                YearMe collects anonymous 1–5 ratings and short memories for
+                years from 1700 onward. Every score is based on real community
+                votes—never generated examples.
+              </p>
+              <ul>
+                <li>
+                  Per-year averages appear only after at least five votes.
+                </li>
+                <li>
+                  Your vote is anonymous and does not require an account or
+                  signup.
+                </li>
+                <li>
+                  Historical event notes are included only when a source is
+                  provided.
+                </li>
+              </ul>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function YearPanel({
   year,
+  theme,
   overview,
   onClose,
   onChanged,
 }: {
   year: number;
+  theme: "light" | "dark";
   overview?: YearOverview;
   onClose: () => void;
   onChanged: () => Promise<void>;
@@ -1079,7 +1328,7 @@ function YearPanel({
                   avg !== null && avg !== undefined ? `${avg * 20}%` : "0%",
                 background:
                   avg !== null && avg !== undefined
-                    ? scoreColor(avg)
+                    ? (scoreColor(avg) ?? undefined)
                     : undefined,
               }}
             />
@@ -1096,10 +1345,20 @@ function YearPanel({
               <p>Your first rating stays yours. One vote per year.</p>
             </div>
           </div>
-          {snapshot?.my_vote ? (
+          {loading ? (
+            <div className="comments-state">
+              <LoaderCircle size={14} className="spin" /> Checking your
+              anonymous vote…
+            </div>
+          ) : snapshot?.my_vote ? (
             <div className="already-voted">
               <Check size={17} /> You rated {year} a <b>{snapshot.my_vote}/5</b>
               . One voice, one vote.
+            </div>
+          ) : voted ? (
+            <div className="already-voted">
+              <Check size={17} /> Your rating for {year} is recorded. Your exact
+              choice is not available right now.
             </div>
           ) : (
             <>
@@ -1124,7 +1383,11 @@ function YearPanel({
               {isSupabaseConfigured && (
                 <>
                   {score && (
-                    <Turnstile key={`vote-${captchaKey}`} onToken={onToken} />
+                    <Turnstile
+                      key={`vote-${captchaKey}`}
+                      onToken={onToken}
+                      theme={theme}
+                    />
                   )}
                   <button
                     disabled={!score || !token || sending}
@@ -1164,6 +1427,7 @@ function YearPanel({
               return (
                 <button
                   key={month}
+                  disabled={loading}
                   className={`${activeMonth === number ? "active" : ""} ${vote?.my_vote ? "month-voted" : ""}`}
                   onClick={() => {
                     setActiveMonth(number);
@@ -1215,6 +1479,7 @@ function YearPanel({
                         <Turnstile
                           key={`month-${captchaKey}`}
                           onToken={onToken}
+                          theme={theme}
                         />
                       )}
                       <button
@@ -1306,7 +1571,12 @@ function YearPanel({
               </p>
             </div>
           </div>
-          {!canComment && (
+          {loading ? (
+            <div className="comments-state">
+              <LoaderCircle size={14} className="spin" /> Checking whether notes
+              are available…
+            </div>
+          ) : !canComment ? (
             <div className="comment-lock">
               <Shield size={16} />
               <span>
@@ -1314,14 +1584,14 @@ function YearPanel({
                 per year.
               </span>
             </div>
-          )}
-          {canComment && snapshot?.has_commented && (
+          ) : null}
+          {!loading && canComment && snapshot?.has_commented && (
             <div className="already-voted comment-thanks">
               <Check size={16} /> You’ve already shared a note for this year.
               Thanks for adding your perspective.
             </div>
           )}
-          {canComment && !snapshot?.has_commented && (
+          {!loading && canComment && !snapshot?.has_commented && (
             <div className="comment-compose">
               <label className="comment-label" htmlFor="year-note">
                 Your memory
@@ -1349,6 +1619,7 @@ function YearPanel({
                     <Turnstile
                       key={`comment-${captchaKey}`}
                       onToken={onToken}
+                      theme={theme}
                     />
                   )}
                   <button
@@ -1369,8 +1640,17 @@ function YearPanel({
               <Check size={14} /> {message}
             </p>
           )}
-          {(error || !isSupabaseConfigured) && error && (
-            <p className="error-text">{error}</p>
+          {error && (
+            <div className="panel-error" role="alert">
+              <span className="error-text">{error}</span>
+              <button
+                className="cancel-action"
+                type="button"
+                onClick={() => void refreshSnapshot()}
+              >
+                Retry
+              </button>
+            </div>
           )}
           {loading ? (
             <div className="comments-state">
@@ -1389,12 +1669,17 @@ function YearPanel({
                   <p>{item.body}</p>
                   <div className="comment-actions">
                     <button
+                      type="button"
+                      disabled={item.has_upvoted}
+                      aria-pressed={item.has_upvoted}
                       onClick={() => {
                         setAction({ id: item.id, type: "upvote" });
                         setMessage("");
                       }}
                     >
-                      <ThumbsUp size={13} /> Helpful <span>{item.upvotes}</span>
+                      <ThumbsUp size={13} />
+                      {item.has_upvoted ? "Marked helpful" : "Helpful"}
+                      <span>{item.upvotes}</span>
                     </button>
                     <button
                       onClick={() => {
@@ -1415,6 +1700,7 @@ function YearPanel({
                       <Turnstile
                         key={`action-${captchaKey}`}
                         onToken={onToken}
+                        theme={theme}
                       />
                       <button
                         className="button button-secondary"
